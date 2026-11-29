@@ -111,24 +111,24 @@ export function SessionReview({
 
   return (
     <div className="min-h-screen bg-[#FDF8F5] text-[#1C1B19]">
-      <header className="border-b border-[#DEC0B8] bg-[#F8F3EF] px-6">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4">
+      <header className="border-b border-[#DEC0B8] bg-[#F8F3EF] px-4 py-2.5 sm:px-6 sm:py-0">
+        <div className="mx-auto flex min-h-12 max-w-6xl flex-wrap items-center justify-between gap-2.5 sm:h-16 sm:flex-nowrap sm:gap-4">
           <button
             type="button"
             onClick={onBackToClient}
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-[#57423C] transition-colors hover:text-[#973311]"
+            className="inline-flex items-center gap-1.5 py-1 text-xs font-bold text-[#57423C] transition-colors hover:text-[#973311] sm:text-sm"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Back to {client.name}
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span>Back to {client.name}</span>
           </button>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:gap-2.5">
             {allSessions.length > 1 && (
               <select
                 aria-label="Switch session"
                 value={sessionId}
                 onChange={(e) => onSelectSession(e.target.value)}
-                className="rounded-full border border-[#DEC0B8] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1C1B19]"
+                className="max-w-[155px] flex-1 rounded-full border border-[#DEC0B8] bg-white px-3 py-1.5 text-xs font-bold text-[#1C1B19] sm:max-w-none sm:flex-none sm:px-3.5"
               >
                 {allSessions.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -144,7 +144,7 @@ export function SessionReview({
                 const { exportSessionPdf } = await import('../lib/pdfExport');
                 exportSessionPdf(detail, client, therapist);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#8B716A] bg-white px-4 py-1.5 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#8B716A] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311] sm:px-4"
             >
               <Download className="h-3.5 w-3.5" />
               Export PDF
@@ -152,7 +152,7 @@ export function SessionReview({
             <button
               type="button"
               onClick={onStartNextSession}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#973311] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#B84A27]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#973311] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#B84A27] sm:px-4"
             >
               <Play className="h-3.5 w-3.5" />
               Next Session
@@ -161,22 +161,22 @@ export function SessionReview({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-10">
-        <header className="mb-8 border-b border-[#DEC0B8] pb-6">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+        <header className="mb-6 border-b border-[#DEC0B8] pb-5 sm:mb-8 sm:pb-6">
           <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
             Session Review
           </p>
-          <h1 className="mt-1 font-serif-editorial text-4xl text-[#1C1B19]">
+          <h1 className="mt-1 font-serif-editorial text-2xl text-[#1C1B19] sm:text-4xl">
             {client.name} — Session {String(detail.sessionNumber).padStart(2, '0')}
           </h1>
-          <div className="font-mono-editorial mt-3 flex flex-wrap items-center gap-4 text-xs text-[#57423C]">
+          <div className="font-mono-editorial mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[#57423C] sm:mt-3 sm:text-xs">
             <span className="inline-flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5" />
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
               {new Date(detail.startedAt).toLocaleString()}
             </span>
             {detail.durationSeconds !== null && (
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5" />
+                <Clock className="h-3.5 w-3.5 shrink-0" />
                 {Math.floor(detail.durationSeconds / 60)}m {detail.durationSeconds % 60}s
               </span>
             )}
@@ -186,17 +186,17 @@ export function SessionReview({
 
         {/* Gemini Practice Scorecard */}
         {detail.scorecard && (
-          <section className="mb-10 rounded-md border border-[#DEC0B8] bg-white p-8">
+          <section className="mb-6 rounded-md border border-[#DEC0B8] bg-white p-5 sm:mb-10 sm:p-8">
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#DEC0B8] pb-4">
               <div>
                 <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
                   Gemini Session Analysis
                 </p>
-                <h2 className="mt-0.5 font-serif-editorial text-2xl text-[#1C1B19]">
+                <h2 className="mt-0.5 font-serif-editorial text-xl text-[#1C1B19] sm:text-2xl">
                   Practice Reflection & Scorecard
                 </h2>
               </div>
-              <span className="font-mono-editorial text-[11px] text-[#57423C]">
+              <span className="font-mono-editorial text-[10px] text-[#57423C] sm:text-[11px]">
                 FORMATIVE FEEDBACK · NOT A CLINICAL EVALUATION
               </span>
             </div>
@@ -254,13 +254,13 @@ export function SessionReview({
           </section>
         )}
 
-        <div className="grid gap-8 lg:grid-cols-12">
-          {/* Transcript */}
-          <section className="space-y-4 lg:col-span-8">
-            <h2 className="font-serif-editorial text-2xl text-[#1C1B19]">
+        <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
+          {/* Transcript (second on mobile so Summary & Memory appear first, first on desktop) */}
+          <section className="order-2 space-y-3 sm:space-y-4 lg:order-1 lg:col-span-8">
+            <h2 className="font-serif-editorial text-xl text-[#1C1B19] sm:text-2xl">
               Conversation Transcript
             </h2>
-            <div className="space-y-4 rounded-md border border-[#DEC0B8] bg-white p-6">
+            <div className="space-y-4 rounded-md border border-[#DEC0B8] bg-white p-4 sm:p-6">
               {detail.transcript.length === 0 ? (
                 <p className="text-sm text-[#57423C]">No messages recorded in this session.</p>
               ) : (
@@ -286,9 +286,9 @@ export function SessionReview({
             </div>
           </section>
 
-          {/* Summary & Memory Updates */}
-          <aside className="space-y-6 lg:col-span-4">
-            <div className="rounded-md border border-[#DEC0B8] bg-white p-6">
+          {/* Summary & Memory Updates (first on mobile for quick glance) */}
+          <aside className="order-1 space-y-5 sm:space-y-6 lg:order-2 lg:col-span-4">
+            <div className="rounded-md border border-[#DEC0B8] bg-white p-4 sm:p-6">
               <div className="flex items-center justify-between">
                 <h2 className="font-serif-editorial text-xl text-[#1C1B19]">Summary & Memory</h2>
                 {detail.memoryStatus === 'completed' && (
@@ -371,7 +371,7 @@ export function SessionReview({
               )}
             </div>
 
-            <div className="rounded-md border border-[#DEC0B8] bg-white p-6">
+            <div className="rounded-md border border-[#DEC0B8] bg-white p-4 sm:p-6">
               <h2 className="font-serif-editorial text-xl text-[#1C1B19]">
                 Extracted Memories ({detail.extractedMemories.length})
               </h2>

@@ -160,10 +160,12 @@ export function PracticeDesk({
     return (
       <div className="min-h-screen bg-[#FDF8F5] text-[#1C1B19]">
         <header className="border-b border-[#DEC0B8] bg-[#F8F3EF] px-4 sm:px-6">
-          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4">
+          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 sm:h-16">
             <div className="flex items-center gap-2.5">
               <span className="h-2 w-2 rounded-full bg-[#B84A27]" aria-hidden="true" />
-              <span className="font-serif-editorial text-xl text-[#1C1B19]">In The Room</span>
+              <span className="font-serif-editorial text-lg text-[#1C1B19] sm:text-xl">
+                In The Room
+              </span>
             </div>
 
             <div className="flex items-center gap-2.5">
@@ -182,18 +184,18 @@ export function PracticeDesk({
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
           {/* Therapist Context Banner */}
-          <section className="mb-10 flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#DEC0B8] bg-white p-6">
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FCDCD3] text-[#973311]">
+          <section className="mb-8 flex flex-col items-start justify-between gap-4 rounded-md border border-[#DEC0B8] bg-white p-4 sm:mb-10 sm:flex-row sm:items-center sm:p-6">
+            <div className="flex items-start gap-3 sm:items-center sm:gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FCDCD3] text-[#973311] sm:h-11 sm:w-11">
                 <UserCheck className="h-5 w-5" />
               </div>
               <div>
-                <h1 className="font-serif-editorial text-2xl text-[#1C1B19]">
+                <h1 className="font-serif-editorial text-xl text-[#1C1B19] sm:text-2xl">
                   Welcome back, {therapist.name}
                 </h1>
-                <p className="font-mono-editorial mt-0.5 text-[11px] uppercase tracking-wider text-[#57423C]">
+                <p className="font-mono-editorial mt-1 text-[11px] uppercase tracking-wider text-[#57423C]">
                   {therapist.trainingLevel || 'Early-career trainee'} · Focus:{' '}
                   {therapist.focusArea || 'Active listening & continuity'}
                 </p>
@@ -203,7 +205,7 @@ export function PracticeDesk({
             <button
               type="button"
               onClick={onResetWorkspace}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#DEC0B8] px-3.5 py-1.5 text-xs font-bold text-[#57423C] transition-colors hover:border-[#BA1A1A] hover:text-[#BA1A1A]"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-[#DEC0B8] px-3.5 py-2 text-xs font-bold text-[#57423C] transition-colors hover:border-[#BA1A1A] hover:text-[#BA1A1A] sm:w-auto sm:py-1.5"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset My Sessions
@@ -211,15 +213,15 @@ export function PracticeDesk({
           </section>
 
           {/* Active Caseload */}
-          <section aria-labelledby="caseload-heading" className="mb-12">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
+          <section aria-labelledby="caseload-heading" className="mb-10 sm:mb-12">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-2 sm:mb-6">
               <div>
                 <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
                   Practice Desk
                 </p>
                 <h2
                   id="caseload-heading"
-                  className="mt-1 font-serif-editorial text-3xl text-[#1C1B19]"
+                  className="mt-1 font-serif-editorial text-2xl text-[#1C1B19] sm:text-3xl"
                 >
                   Your Practice Clients
                 </h2>
@@ -230,7 +232,7 @@ export function PracticeDesk({
             </div>
 
             {loading ? (
-              <div className="grid gap-6 sm:grid-cols-2">
+              <div className="grid gap-5 sm:grid-cols-2 sm:gap-6">
                 {[0, 1, 2, 3].map((i) => (
                   <div
                     key={i}
@@ -239,23 +241,23 @@ export function PracticeDesk({
                 ))}
               </div>
             ) : (
-              <div className="grid gap-6 sm:grid-cols-2">
+              <div className="grid gap-5 sm:grid-cols-2 sm:gap-6">
                 {clients.map((client) => (
                   <article
                     key={client.id}
                     className="flex flex-col justify-between overflow-hidden rounded-md border border-[#DEC0B8] bg-white transition-colors hover:border-[#973311]"
                   >
                     <div className="grid sm:grid-cols-12">
-                      <div className="aspect-[4/3] overflow-hidden bg-[#F2EDE9] sm:col-span-5 sm:aspect-auto sm:h-full">
+                      <div className="aspect-[16/10] overflow-hidden bg-[#F2EDE9] sm:col-span-5 sm:aspect-auto sm:h-full">
                         <img
                           src={client.imageUrl}
                           alt={client.name}
                           className="h-full w-full object-cover object-top"
                         />
                       </div>
-                      <div className="flex flex-col justify-between p-5 sm:col-span-7">
+                      <div className="flex flex-col justify-between p-4 sm:col-span-7 sm:p-5">
                         <div>
-                          <div className="flex items-baseline justify-between gap-2">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                             <h3 className="font-serif-editorial text-2xl text-[#1C1B19]">
                               {client.name}
                             </h3>
@@ -266,12 +268,12 @@ export function PracticeDesk({
                           <p className="mt-1 text-xs font-bold text-[#973311]">
                             {client.occupation}
                           </p>
-                          <p className="mt-3 text-sm leading-relaxed text-[#57423C]">
+                          <p className="mt-2.5 text-sm leading-relaxed text-[#57423C] sm:mt-3">
                             {client.presentingConcern}
                           </p>
                         </div>
 
-                        <div className="mt-5 flex items-center justify-between border-t border-[#DEC0B8] pt-3.5">
+                        <div className="mt-4 flex items-center justify-between border-t border-[#DEC0B8] pt-3.5 sm:mt-5">
                           <div className="font-mono-editorial text-[11px] text-[#57423C]">
                             {client.sessionCount === 0
                               ? 'SESSION 01 READY'
