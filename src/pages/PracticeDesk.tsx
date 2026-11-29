@@ -681,7 +681,7 @@ export function PracticeDesk({
                   Multi-Session Continuity
                 </p>
                 <h3 className="mt-1 font-serif-editorial text-2xl text-[#E6E2DE]">
-                  One client, across three sessions
+                  One client, across ongoing sessions
                 </h3>
               </div>
               <span className="font-mono-editorial text-[11px] text-[#7DD1FA]">

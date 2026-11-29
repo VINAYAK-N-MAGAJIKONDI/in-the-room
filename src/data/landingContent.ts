@@ -79,7 +79,7 @@ export const THREE_SESSION_CONTINUITY = [
       'Checking in on earlier conversations, exploring what happened since, and noticing how the client responded.',
   },
   {
-    session: 'Session 03',
+    session: 'Session 03+',
     title: 'Deepening ongoing threads',
     description:
       'Continuing unresolved discussions, exploring recurring themes, and understanding how the client’s perspective may have evolved.',
