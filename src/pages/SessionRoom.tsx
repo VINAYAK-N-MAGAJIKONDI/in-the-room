@@ -1,4 +1,4 @@
-import { AlertTriangle, Link2, Mic, MicOff } from 'lucide-react';
+import { AlertTriangle, FileText, Link2, Mic, MicOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type {
   ClientProfile,
@@ -7,7 +7,7 @@ import type {
   SessionRecord,
   TranscriptMessage,
 } from '../../shared/types';
-import { ClientFace } from '../components/ClientFace';
+import { VoiceOrb, type VoiceOrbState } from '../components/VoiceOrb';
 import { appendTranscriptMessage, endSession, processSessionMemory } from '../lib/api';
 import { summarizeLatency } from '../lib/latency';
 import { getWorkspaceId } from '../lib/workspace';
@@ -35,6 +35,7 @@ export function SessionRoom({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [muted, setMuted] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
   const [latencySamples, setLatencySamples] = useState<LatencySample[]>([]);
 
@@ -43,6 +44,8 @@ export function SessionRoom({
   const dgWsRef = useRef<WebSocket | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const clientAmplitudeRef = useRef<number>(0);
   const nextPlayTimeRef = useRef<number>(0);
   const activeSourcesRef = useRef<AudioBufferSourceNode[]>([]);
   const speechEndTimestampRef = useRef<number | null>(null);
@@ -100,6 +103,7 @@ export function SessionRoom({
     let cancelled = false;
     let processor: ScriptProcessorNode | null = null;
     let keepAliveTimer: number | null = null;
+    let amplitudeRafId: number | null = null;
 
     function stopAgentPlayback() {
       for (const src of activeSourcesRef.current) {
@@ -110,6 +114,7 @@ export function SessionRoom({
         }
       }
       activeSourcesRef.current = [];
+      clientAmplitudeRef.current = 0;
       if (audioCtxRef.current) {
         nextPlayTimeRef.current = audioCtxRef.current.currentTime;
       }
@@ -132,7 +137,11 @@ export function SessionRoom({
 
       const source = ctx.createBufferSource();
       source.buffer = audioBuffer;
-      source.connect(ctx.destination);
+      if (analyserRef.current) {
+        source.connect(analyserRef.current);
+      } else {
+        source.connect(ctx.destination);
+      }
 
       const now = ctx.currentTime;
       const startAt = Math.max(now, nextPlayTimeRef.current);
@@ -142,6 +151,9 @@ export function SessionRoom({
       activeSourcesRef.current.push(source);
       source.onended = () => {
         activeSourcesRef.current = activeSourcesRef.current.filter((s) => s !== source);
+        if (activeSourcesRef.current.length === 0) {
+          clientAmplitudeRef.current = 0;
+        }
       };
     }
 
@@ -166,6 +178,32 @@ export function SessionRoom({
         if (ctx.state === 'suspended') {
           await ctx.resume();
         }
+
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.65;
+        analyser.connect(ctx.destination);
+        analyserRef.current = analyser;
+
+        const timeDomainBuf = new Float32Array(analyser.fftSize);
+        const sampleAmplitude = () => {
+          if (cancelled) return;
+          if (activeSourcesRef.current.length > 0 && analyserRef.current) {
+            analyserRef.current.getFloatTimeDomainData(timeDomainBuf);
+            let sumSq = 0;
+            for (let i = 0; i < timeDomainBuf.length; i++) {
+              const v = timeDomainBuf[i];
+              sumSq += v * v;
+            }
+            const rms = Math.sqrt(sumSq / timeDomainBuf.length);
+            // Normalize speech RMS into [0..1]; silence below 0.008 settles to 0
+            clientAmplitudeRef.current = Math.min(1, Math.max(0, (rms - 0.008) / 0.18));
+          } else {
+            clientAmplitudeRef.current = 0;
+          }
+          amplitudeRafId = requestAnimationFrame(sampleAmplitude);
+        };
+        amplitudeRafId = requestAnimationFrame(sampleAmplitude);
 
         const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         const wsUrl = `${wsProto}//${window.location.host}/api/sessions/${encodeURIComponent(
@@ -281,8 +319,11 @@ export function SessionRoom({
 
     return () => {
       cancelled = true;
+      if (amplitudeRafId !== null) cancelAnimationFrame(amplitudeRafId);
       if (keepAliveTimer !== null) window.clearInterval(keepAliveTimer);
       processor?.disconnect();
+      analyserRef.current?.disconnect();
+      analyserRef.current = null;
       stopAgentPlayback();
       dgWsRef.current?.close(1000, 'Session ended');
       micStreamRef.current?.getTracks().forEach((t) => t.stop());
@@ -322,19 +363,45 @@ export function SessionRoom({
   const secs = String(elapsedSec % 60).padStart(2, '0');
   const latencySummary = summarizeLatency(latencySamples);
 
+  const orbState: VoiceOrbState =
+    roomState === 'client_speaking'
+      ? 'speaking'
+      : roomState === 'processing'
+        ? 'thinking'
+        : roomState === 'ready'
+          ? 'listening'
+          : 'idle';
+
+  const sessionNumberPadded = String(session.sessionNumber).padStart(2, '0');
+  const sessionContextLabel =
+    session.sessionNumber > 1
+      ? `SESSION ${sessionNumberPadded} · CONTINUING CONVERSATION`
+      : `SESSION ${sessionNumberPadded} · FIRST CONVERSATION`;
+
+  const statusLine =
+    roomState === 'connecting'
+      ? `Connecting to ${client.name}...`
+      : roomState === 'ready'
+        ? `${client.name} is listening...`
+        : roomState === 'processing'
+          ? `${client.name} is thinking...`
+          : roomState === 'client_speaking'
+            ? `${client.name} is speaking...`
+            : 'Connection paused';
+
   return (
     <div className="flex min-h-screen flex-col bg-[#141311] text-[#E6E2DE]">
-      <header className="flex h-14 items-center justify-between border-b border-[#57423C] bg-[#0F0E0C] px-4 sm:h-16 sm:px-6">
+      <header className="flex h-14 items-center justify-between border-b border-[#57423C]/50 bg-[#0F0E0C] px-4 sm:h-16 sm:px-6">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="h-2 w-2 shrink-0 rounded-full bg-[#B84A27]" aria-hidden="true" />
           <span className="font-serif-editorial truncate text-base text-[#E6E2DE] sm:text-lg">
-            {client.name} · Session {String(session.sessionNumber).padStart(2, '0')}
+            In The Room
           </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
-          <div className="flex items-center gap-1.5 rounded-full border border-[#57423C] bg-[#211F1D] px-2.5 py-1 sm:gap-2 sm:px-3.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#B84A27] sm:h-2 sm:w-2" aria-hidden="true" />
+        <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-1.5 rounded-full border border-[#57423C]/70 bg-[#1C1B19] px-3 py-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#B84A27]" aria-hidden="true" />
             <span className="font-mono-editorial text-xs tabular-nums text-[#E6E2DE]">
               {mins}:{secs}
             </span>
@@ -345,37 +412,53 @@ export function SessionRoom({
             onClick={handleEndSession}
             className="rounded-full bg-[#B84A27] px-3.5 py-1.5 text-xs font-bold text-[#FFECE7] transition-colors hover:bg-[#973311] disabled:opacity-60 sm:px-5 sm:py-2"
           >
-            {ending ? 'Saving...' : 'End & review'}
+            {ending ? 'Saving...' : 'End session'}
           </button>
         </div>
       </header>
 
-      <main className="grid flex-1 grid-cols-1 lg:grid-cols-12">
-        <section className="flex flex-col justify-between gap-6 bg-[#0F0E0C] p-5 sm:p-8 lg:col-span-5 lg:border-r lg:border-[#57423C]">
-          <div className="flex flex-1 flex-col items-center justify-center rounded border border-[#57423C]/70 bg-[#1C1B19] p-8 text-center">
-            <ClientFace
-              clientId={client.id}
+      <main className={`grid flex-1 grid-cols-1 ${showTranscript ? 'lg:grid-cols-12' : ''}`}>
+        <section
+          className={`flex flex-col items-center justify-between px-5 py-8 sm:px-8 sm:py-10 ${
+            showTranscript ? 'lg:col-span-6 lg:border-r lg:border-[#57423C]/50' : ''
+          }`}
+        >
+          {/* Top identity */}
+          <div className="text-center">
+            <p className="font-mono-editorial text-xs uppercase tracking-[0.22em] text-[#FFB59F]">
+              {client.name}
+            </p>
+            <p className="font-mono-editorial mt-1.5 text-[11px] uppercase tracking-widest text-[#A68B83]">
+              {sessionContextLabel}
+            </p>
+          </div>
+
+          {/* Spacious VoiceOrb focal point */}
+          <div className="my-6 flex flex-col items-center text-center">
+            <VoiceOrb
+              state={orbState}
               clientName={client.name}
-              isSpeaking={roomState === 'client_speaking'}
-              isListening={!muted && roomState === 'ready'}
+              amplitudeRef={clientAmplitudeRef}
             />
 
             <p
               aria-live="polite"
-              className="font-mono-editorial mt-6 text-xs uppercase tracking-widest text-[#FFB59F]"
+              className="font-serif-editorial mt-4 text-xl text-[#FDF8F5] sm:text-2xl"
             >
-              {roomState === 'connecting' && 'CONNECTING VOICE AGENT...'}
-              {roomState === 'ready' && `${client.name.toUpperCase()} · LISTENING`}
-              {roomState === 'processing' && `${client.name.toUpperCase()} · THINKING...`}
-              {roomState === 'client_speaking' && `${client.name.toUpperCase()} · SPEAKING`}
-              {roomState === 'error' && 'CONNECTION ISSUE'}
+              {statusLine}
             </p>
-            <p className="mt-1.5 text-xs text-[#DEC0B8]">{client.voice.voiceDescription}</p>
+            <p className="mt-1.5 text-xs text-[#A68B83]">
+              {muted
+                ? 'Microphone muted · Press Space to unmute'
+                : roomState === 'client_speaking'
+                  ? 'Speak naturally anytime to respond'
+                  : 'Live voice · Space to mute'}
+            </p>
 
             {errorMsg && (
               <div
                 role="alert"
-                className="mt-4 flex items-center gap-2 rounded border border-[#FFB4AB]/40 bg-[#93000A]/40 px-3 py-2 text-xs text-[#FFB4AB]"
+                className="mt-5 flex max-w-md items-center gap-2 rounded border border-[#FFB4AB]/40 bg-[#93000A]/40 px-3.5 py-2 text-xs text-[#FFB4AB]"
               >
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>{errorMsg}</span>
@@ -383,7 +466,7 @@ export function SessionRoom({
             )}
 
             {latencySummary && (
-              <div className="font-mono-editorial mt-5 flex flex-wrap justify-center gap-3 text-[11px] text-[#A68B83]">
+              <div className="font-mono-editorial mt-4 flex flex-wrap justify-center gap-3 text-[11px] text-[#A68B83]">
                 <span>TURNS: {latencySummary.sampleCount}</span>
                 {latencySummary.avgVoiceToVoiceMs !== null && (
                   <span>AVG V2V: {latencySummary.avgVoiceToVoiceMs}ms</span>
@@ -392,89 +475,104 @@ export function SessionRoom({
             )}
           </div>
 
-          <div className="flex items-center justify-between rounded-md border border-[#57423C] bg-[#211F1D] px-5 py-3.5">
+          {/* Bottom restrained controls */}
+          <div className="flex w-full max-w-xl flex-wrap items-center justify-center gap-3 rounded-full border border-[#57423C]/60 bg-[#1C1B19] px-4 py-2.5 sm:justify-between sm:px-5">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={toggleMute}
                 aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
-                className={`flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
+                className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
                   muted
                     ? 'border-[#FFB4AB] bg-[#93000A]/50 text-[#FFB4AB]'
                     : 'border-[#57423C] bg-[#2B2A28] text-[#E6E2DE] hover:border-[#FFB59F]'
                 }`}
               >
-                {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                {muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               </button>
               <span className="text-xs text-[#DEC0B8]">
-                {muted ? 'Microphone muted' : 'Live microphone active'}
+                {muted ? 'Mic muted' : 'Mic active'}
               </span>
             </div>
-            <span className="font-mono-editorial text-[11px] text-[#A68B83]">
-              DEEPGRAM AGENT · SPACE TO MUTE
-            </span>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowTranscript((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                  showTranscript
+                    ? 'border-[#FFB59F]/60 bg-[#2B2A28] text-[#FFB59F]'
+                    : 'border-[#57423C] text-[#DEC0B8] hover:border-[#FFB59F] hover:text-[#E6E2DE]'
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                {showTranscript ? 'Hide transcript' : `Transcript (${messages.length})`}
+              </button>
+            </div>
           </div>
         </section>
 
-        {/* Live Transcript: desktop only; on mobile, transcription runs silently in the background */}
-        <section className="hidden flex-col justify-between gap-6 bg-[#141311] p-8 lg:col-span-7 lg:flex">
-          <div className="flex items-center justify-between border-b border-[#57423C] pb-4">
-            <span className="border-b-2 border-[#B84A27] pb-2 text-xs font-bold text-[#E6E2DE]">
-              Live Transcript ({messages.length} turns)
-            </span>
-            <span className="font-mono-editorial text-xs text-[#7DD1FA]">
-              {loadedMemoryCount > 0 ? `${loadedMemoryCount} MEMORIES LINKED` : 'SESSION 01 INTAKE'}
-            </span>
-          </div>
+        {/* Optional Live Transcript Panel (hidden by default to keep session voice-first) */}
+        {showTranscript && (
+          <section className="flex flex-col justify-between gap-6 border-t border-[#57423C]/50 bg-[#141311] p-5 sm:p-8 lg:col-span-6 lg:border-t-0">
+            <div className="flex items-center justify-between border-b border-[#57423C]/60 pb-4">
+              <span className="border-b-2 border-[#B84A27] pb-2 text-xs font-bold text-[#E6E2DE]">
+                Live Transcript ({messages.length} turns)
+              </span>
+              <span className="font-mono-editorial text-xs text-[#7DD1FA]">
+                {loadedMemoryCount > 0 ? `${loadedMemoryCount} MEMORIES LINKED` : 'SESSION 01 INTAKE'}
+              </span>
+            </div>
 
-          <div className="flex-1 space-y-6 overflow-y-auto pr-2" style={{ maxHeight: '520px' }}>
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={
-                  msg.speaker === 'client'
-                    ? 'rounded-r-md border-l-2 border-[#B84A27] bg-[#1C1B19] p-4'
-                    : 'px-1'
-                }
-              >
-                <div className="font-mono-editorial mb-1.5 flex items-center justify-between text-[11px]">
-                  <span
-                    className={
-                      msg.speaker === 'therapist' ? 'text-[#FFB59F]' : 'text-[#A68B83]'
-                    }
-                  >
-                    {msg.speaker === 'therapist'
-                      ? 'YOU (THERAPIST)'
-                      : client.name.toUpperCase()}
-                  </span>
-                  <span className="text-[#A68B83]">TURN {msg.turnIndex + 1}</span>
-                </div>
-                <p
+            <div className="flex-1 space-y-6 overflow-y-auto pr-2" style={{ maxHeight: '520px' }}>
+              {messages.map((msg) => (
+                <div
+                  key={msg.id}
                   className={
                     msg.speaker === 'client'
-                      ? 'font-serif-editorial text-lg leading-relaxed text-[#E6E2DE]'
-                      : 'text-base leading-relaxed text-[#DEC0B8]'
+                      ? 'rounded-r-md border-l-2 border-[#B84A27] bg-[#1C1B19] p-4'
+                      : 'px-1'
                   }
                 >
-                  {msg.content}
-                </p>
-              </div>
-            ))}
-            <div ref={transcriptEndRef} />
-          </div>
-
-          <div className="flex items-center justify-between rounded-md border border-[#57423C] bg-[#211F1D] px-4 py-3 text-xs text-[#DEC0B8]">
-            <div className="flex items-center gap-2">
-              <Link2 className="h-4 w-4 text-[#7DD1FA]" />
-              <span>
-                {loadedMemoryCount > 0
-                  ? `Carrying ${loadedMemoryCount} memory threads from earlier sessions`
-                  : 'First meeting — transcript is recorded for future continuity'}
-              </span>
+                  <div className="font-mono-editorial mb-1.5 flex items-center justify-between text-[11px]">
+                    <span
+                      className={
+                        msg.speaker === 'therapist' ? 'text-[#FFB59F]' : 'text-[#A68B83]'
+                      }
+                    >
+                      {msg.speaker === 'therapist'
+                        ? 'YOU (THERAPIST)'
+                        : client.name.toUpperCase()}
+                    </span>
+                    <span className="text-[#A68B83]">TURN {msg.turnIndex + 1}</span>
+                  </div>
+                  <p
+                    className={
+                      msg.speaker === 'client'
+                        ? 'font-serif-editorial text-lg leading-relaxed text-[#E6E2DE]'
+                        : 'text-base leading-relaxed text-[#DEC0B8]'
+                    }
+                  >
+                    {msg.content}
+                  </p>
+                </div>
+              ))}
+              <div ref={transcriptEndRef} />
             </div>
-            <span className="font-mono-editorial text-[11px] text-[#A68B83]">AUTO-SAVED</span>
-          </div>
-        </section>
+
+            <div className="flex items-center justify-between rounded-md border border-[#57423C]/60 bg-[#1C1B19] px-4 py-3 text-xs text-[#DEC0B8]">
+              <div className="flex items-center gap-2">
+                <Link2 className="h-4 w-4 text-[#7DD1FA]" />
+                <span>
+                  {loadedMemoryCount > 0
+                    ? `Carrying ${loadedMemoryCount} memory threads from earlier sessions`
+                    : 'First meeting — transcript is recorded for future continuity'}
+                </span>
+              </div>
+              <span className="font-mono-editorial text-[11px] text-[#A68B83]">AUTO-SAVED</span>
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );
