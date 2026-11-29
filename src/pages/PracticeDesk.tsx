@@ -13,6 +13,11 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import type { ClientSummaryCard, PublicAppConfig, TherapistProfile } from '../../shared/types';
 import { OnboardingModal } from '../components/OnboardingModal';
+import {
+  THERAPIST_JOURNEY_STAGES,
+  THREE_SESSION_CONTINUITY,
+  USE_CASE_CATEGORIES,
+} from '../data/landingContent';
 import { signInWithGoogle } from '../lib/api';
 
 interface PracticeDeskProps {
@@ -366,8 +371,9 @@ export function PracticeDesk({
               Practise real therapy conversations across sessions.
             </h1>
             <p className="mt-4 text-base leading-relaxed text-[#DEC0B8]">
-              Speak live with AI clients who hesitate, deflect, and remember what you actually
-              discussed last week—then review your transcript and tailored reflection scorecard.
+              Have live voice conversations with distinct fictional AI clients, practise navigating
+              different conversational situations, and return across multiple sessions with a client
+              who remembers what you discussed—then review your transcripts afterwards.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -417,10 +423,10 @@ export function PracticeDesk({
                   />
                   <div>
                     <p className="font-mono-editorial text-[11px] text-[#FFB59F]">
-                      LIVE VOICE · DEEPGRAM FLUX PRIYA
+                      LIVE VOICE · SESSION 02 · MAYA
                     </p>
                     <p className="text-xs text-[#DEC0B8]">
-                      Listening & responding in real time
+                      Continuing from your previous conversation
                     </p>
                   </div>
                 </div>
@@ -449,9 +455,9 @@ export function PracticeDesk({
                 <div className="flex items-center justify-between border-t border-[#57423C]/60 pt-3 text-[11px] text-[#A68B83]">
                   <span className="inline-flex items-center gap-1.5">
                     <Mic className="h-3.5 w-3.5 text-[#FFB59F]" />
-                    Full-duplex voice · Instant barge-in
+                    Live voice conversation · Multi-session memory
                   </span>
-                  <span className="font-mono-editorial text-[#7DD1FA]">SCORECARD & PDF</span>
+                  <span className="font-mono-editorial text-[#7DD1FA]">TRANSCRIPT & REVIEW</span>
                 </div>
               </div>
             </div>
@@ -552,186 +558,207 @@ export function PracticeDesk({
           )}
         </section>
 
-        {/* 1. Complete Therapist Journey (How the Product Works) */}
+        {/* 2. Complete Therapist Journey (6 Stages + 3-Session Continuity) */}
         <section
           id="how-it-works"
           className="mb-16 rounded-md border border-[#DEC0B8] bg-[#F8F3EF] p-6 sm:p-10"
         >
           <div className="mb-8 max-w-2xl">
             <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
-              02 · How It Works (Therapist&apos;s Point of View)
+              02 · Therapist Journey
             </p>
             <h2 className="mt-1 font-serif-editorial text-3xl text-[#1C1B19]">
-              Your complete journey, from sign-up to next week&apos;s session
+              How the experience works, from first meeting to next week&apos;s return
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[#57423C]">
-              In The Room is designed around the rhythm of real clinical work—not single-turn
-              prompts. Every step mirrors how a therapist prepares, listens, reflects, and builds
-              continuity over time.
+              In The Room is not a reset-per-turn chatbot. Each stage is built around how a
+              therapist prepares, listens, reflects, and continues a conversation across sessions.
             </p>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded border border-[#DEC0B8] bg-white p-5">
-              <span className="font-mono-editorial text-xs text-[#973311]">01 · SIGN UP & CONTEXT</span>
-              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
-                Set your practice profile
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Create an account with your training stage and primary focus (such as active
-                listening or working with silence). Your sessions remain private to your workspace,
-                and your profile tailors post-session feedback without altering client behaviour.
-              </p>
+          <div className="divide-y divide-[#DEC0B8] border-b border-t border-[#DEC0B8]">
+            {THERAPIST_JOURNEY_STAGES.map((stage) => (
+              <div
+                key={stage.num}
+                className="grid gap-4 py-6 sm:grid-cols-12 sm:items-start sm:gap-6"
+              >
+                <div className="font-mono-editorial text-sm font-medium text-[#973311] sm:col-span-1">
+                  {stage.num}
+                </div>
+                <div className="sm:col-span-4">
+                  <h3 className="font-serif-editorial text-xl text-[#1C1B19]">{stage.title}</h3>
+                </div>
+                <div className="space-y-3 sm:col-span-7">
+                  <p className="text-sm leading-relaxed text-[#57423C]">{stage.description}</p>
+                  {stage.highlights && (
+                    <div className="flex flex-wrap gap-2">
+                      {stage.highlights.map((item) => (
+                        <span
+                          key={item}
+                          className="rounded-sm border border-[#DEC0B8] bg-white px-2.5 py-1 text-xs font-bold text-[#57423C]"
+                        >
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Visually Prominent 3-Session Continuity Sequence */}
+          <div className="mt-8 rounded-md border border-[#57423C] bg-[#141311] p-6 text-[#E6E2DE] sm:p-8">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-[#57423C] pb-4">
+              <div>
+                <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#FFB59F]">
+                  Multi-Session Continuity
+                </p>
+                <h3 className="mt-1 font-serif-editorial text-2xl text-[#E6E2DE]">
+                  One client, across three sessions
+                </h3>
+              </div>
+              <span className="font-mono-editorial text-[11px] text-[#7DD1FA]">
+                NOT A FIXED SCRIPT
+              </span>
             </div>
 
-            <div className="rounded border border-[#DEC0B8] bg-white p-5">
-              <span className="font-mono-editorial text-xs text-[#973311]">02 · CHOOSE A CLIENT</span>
-              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
-                Review intake & hear their voice
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Browse your caseload and read only what a real therapist would know beforehand—or
-                pick <strong className="text-[#1C1B19]">Anonymous</strong> for a blank intake. Play
-                each client&apos;s pre-recorded voice intro before opening the room.
-              </p>
+            <div className="grid gap-5 md:grid-cols-3">
+              {THREE_SESSION_CONTINUITY.map((item) => (
+                <div
+                  key={item.session}
+                  className="rounded border border-[#57423C] bg-[#1C1B19] p-5"
+                >
+                  <span className="font-mono-editorial text-xs text-[#FFB59F]">
+                    {item.session.toUpperCase()}
+                  </span>
+                  <h4 className="mt-1.5 font-serif-editorial text-lg text-[#E6E2DE]">
+                    {item.title}
+                  </h4>
+                  <p className="mt-2 text-xs leading-relaxed text-[#DEC0B8]">
+                    {item.description}
+                  </p>
+                </div>
+              ))}
             </div>
 
-            <div className="rounded border border-[#DEC0B8] bg-white p-5">
-              <span className="font-mono-editorial text-xs text-[#973311]">03 · LIVE VOICE SESSION</span>
-              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
-                Speak naturally in the room
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Have an unscripted, hands-free voice conversation. Clients pause, hesitate, deflect
-                abrupt questions, or open up gradually depending on how you listen and respond.
-              </p>
-            </div>
-
-            <div className="rounded border border-[#DEC0B8] bg-white p-5">
-              <span className="font-mono-editorial text-xs text-[#973311]">04 · TRANSCRIPT & SUMMARY</span>
-              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
-                Review what actually happened
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                When the session ends, your exact turn-by-turn transcript is saved alongside a
-                structured summary of topics discussed, client intentions, and unresolved threads.
-              </p>
-            </div>
-
-            <div className="rounded border border-[#DEC0B8] bg-white p-5">
-              <span className="font-mono-editorial text-xs text-[#973311]">05 · SCORECARD & PDF</span>
-              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
-                Reflect & export for supervision
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Inspect a formative Gemini reflection scorecard grounded in your transcript and
-                training stage, then export a formatted PDF report to bring into supervision.
-              </p>
-            </div>
-
-            <div className="rounded border border-[#DEC0B8] bg-white p-5">
-              <span className="font-mono-editorial text-xs text-[#973311]">06 · RETURN NEXT WEEK</span>
-              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
-                Continue the relationship
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Come back for Session 2 or 3. The client remembers what you actually explored—without
-                inventing advice you never gave—and brings new developments into the room.
-              </p>
-            </div>
+            <p className="mt-5 text-xs leading-relaxed text-[#A68B83]">
+              Conversations do not follow a guaranteed progression. What a client remembers or
+              revisits in Session 2 and Session 3 depends on what you actually explored together.
+            </p>
           </div>
         </section>
 
-        {/* 2. Possible Use Cases */}
+        {/* 3. Possible Use Cases (5 Categories · 26 Discoverable Scenarios) */}
         <section id="use-cases" className="mb-16">
           <div className="mb-8 max-w-2xl">
             <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
-              03 · Possible Use Cases
+              03 · Use Cases
             </p>
             <h2 className="mt-1 font-serif-editorial text-3xl text-[#1C1B19]">
-              Situations, client scenarios & skills you can practise
+              26 conversational situations therapists can practise
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[#57423C]">
-              Every client and session arc is built to help early-career therapists rehearse real
-              interpersonal challenges in a safe, repeatable environment.
+              Rather than 26 separate scripted bots, these are the real clinical situations and
+              conversational challenges you can explore across Maya, Kabir, Liam, and Anonymous.
             </p>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
-              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
-                Blank-Slate Intake & Discovery
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Practise with <strong className="text-[#1C1B19]">Anonymous</strong> when almost no
-                background is given—learning to ask open questions, notice what isn&apos;t said,
-                and uncover hidden grief or caregiving exhaustion without jumping to conclusions.
-              </p>
-            </article>
+          <div className="space-y-6">
+            {USE_CASE_CATEGORIES.map((category) => (
+              <section
+                key={category.num}
+                aria-labelledby={`cat-${category.num}`}
+                className={`rounded-md border p-6 sm:p-8 ${
+                  category.featured
+                    ? 'border-[#57423C] bg-[#141311] text-[#E6E2DE]'
+                    : 'border-[#DEC0B8] bg-white text-[#1C1B19]'
+                }`}
+              >
+                <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+                  <div className="lg:col-span-4">
+                    <span
+                      className={`font-mono-editorial text-xs uppercase tracking-widest ${
+                        category.featured ? 'text-[#FFB59F]' : 'text-[#973311]'
+                      }`}
+                    >
+                      Category {category.num}
+                    </span>
+                    <h3
+                      id={`cat-${category.num}`}
+                      className={`mt-1.5 font-serif-editorial text-2xl ${
+                        category.featured ? 'text-[#E6E2DE]' : 'text-[#1C1B19]'
+                      }`}
+                    >
+                      {category.title}
+                    </h3>
+                    <p
+                      className={`mt-2 text-xs leading-relaxed ${
+                        category.featured ? 'text-[#DEC0B8]' : 'text-[#57423C]'
+                      }`}
+                    >
+                      {category.intro}
+                    </p>
+                  </div>
 
-            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
-              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
-                Multi-Session Continuity & Follow-Up
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Reopen unresolved threads from Session 1 in Session 2 and 3 naturally—practising how
-                to check in on agreed reflections without sounding mechanical.
-              </p>
-            </article>
-
-            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
-              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
-                Caregiver Guilt & Boundary Work
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Work with <strong className="text-[#1C1B19]">Maya</strong>, who minimises her own
-                exhaustion and pivots to others&apos; needs—practising gentle reflection around
-                unspoken resentment and personal boundaries.
-              </p>
-            </article>
-
-            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
-              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
-                Identity, Coming Out & Family Pressure
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Support <strong className="text-[#1C1B19]">Kabir</strong> as he navigates living
-                openly as a gay man while staying deeply loyal to a traditional family—practising
-                cultural sensitivity without forcing a resolution.
-              </p>
-            </article>
-
-            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
-              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
-                Burnout, Transition & Restlessness
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Sit with <strong className="text-[#1C1B19]">Liam</strong>, a burnt-out traveller
-                searching for peace in India—practising how to stay with existential emptiness
-                rather than offering quick travel or meditation fixes.
-              </p>
-            </article>
-
-            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
-              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
-                Resisting the &ldquo;Fix-It&rdquo; Reflex
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Notice when you rush to give advice or reassurance. Use transcripts and scorecards
-                to practise tolerating silence, reflecting emotion, and handling client pushback.
-              </p>
-            </article>
-
-            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
-              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
-                Supervision & Pre-Practicum Prep
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Build spoken confidence before seeing real-world clients, and export clean PDF
-                session records to review pacing, attunement, and missed cues with a supervisor.
-              </p>
-            </article>
+                  <ol className="grid gap-4 sm:grid-cols-2 lg:col-span-8">
+                    {category.scenarios.map((scenario) => (
+                      <li
+                        key={scenario.num}
+                        className={`rounded border p-4 ${
+                          category.featured
+                            ? 'border-[#57423C] bg-[#1C1B19]'
+                            : 'border-[#DEC0B8] bg-[#FDF8F5]'
+                        }`}
+                      >
+                        <div className="flex items-baseline gap-2">
+                          <span
+                            className={`font-mono-editorial text-xs ${
+                              category.featured ? 'text-[#FFB59F]' : 'text-[#973311]'
+                            }`}
+                          >
+                            {String(scenario.num).padStart(2, '0')}
+                          </span>
+                          <h4
+                            className={`text-sm font-bold ${
+                              category.featured ? 'text-[#E6E2DE]' : 'text-[#1C1B19]'
+                            }`}
+                          >
+                            {scenario.title}
+                          </h4>
+                        </div>
+                        <p
+                          className={`mt-1.5 text-xs leading-relaxed ${
+                            category.featured ? 'text-[#DEC0B8]' : 'text-[#57423C]'
+                          }`}
+                        >
+                          {scenario.description}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </section>
+            ))}
           </div>
+        </section>
+
+        {/* Honest Product Scope & Boundaries */}
+        <section className="mb-12 rounded-md border border-[#DEC0B8] bg-[#F8F3EF] p-6 text-xs leading-relaxed text-[#57423C]">
+          <p className="font-mono-editorial text-[11px] uppercase tracking-widest text-[#973311]">
+            What Is Implemented Today vs. Future Scope
+          </p>
+          <p className="mt-2">
+            <strong className="text-[#1C1B19]">Available now:</strong> Therapist account sign-up
+            and login, training-stage &amp; focus notes, pre-recorded client voice intros, live
+            voice conversations with Maya, Kabir, Liam, and Anonymous, persistent multi-session
+            memory, full transcripts, session summaries, formative reflection scorecards (not a
+            validated measure of clinical competence), and PDF export.
+          </p>
+          <p className="mt-1.5">
+            <strong className="text-[#1C1B19]">Planned beyond this MVP:</strong> Dedicated
+            supervisor accounts, shared cohort review dashboards, and institutional administration.
+          </p>
         </section>
 
         <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-[#DEC0B8] pt-6 text-xs text-[#57423C]">
