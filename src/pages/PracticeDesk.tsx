@@ -373,70 +373,48 @@ export function PracticeDesk({
         </div>
       </header>
 
-      {/* Immersive Room Hero — Environment first, human conversation integrated */}
+      {/* Immersive Room Hero — Two people in conversation, bottom-anchored editorial composition */}
       <section className="relative overflow-hidden bg-[#141311] text-[#E6E2DE]">
-        {/* Mobile: Deliberate unobstructed room frame at top */}
-        <div className="relative h-[42vh] min-h-[250px] w-full overflow-hidden lg:hidden">
+        {/* Mobile: Unobstructed 16:9 conversation photo at top */}
+        <div className="relative aspect-[16/10] w-full overflow-hidden lg:hidden">
           <img
             src="/images/hero-room.jpg"
-            alt="Seated eye-level view across a warm private therapy room toward a sunlit leather armchair"
+            alt="Two people sitting opposite each other in armchairs having a quiet therapy conversation"
             className="h-full w-full object-cover object-center"
           />
           <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#141311] to-transparent" />
         </div>
 
-        {/* Desktop: Full-viewport edge-to-edge room with subtle scroll-inward depth */}
-        <div className="relative hidden lg:block lg:min-h-[86vh]">
+        {/* Desktop: Full-viewport cinematic side-angle conversation */}
+        <div className="relative hidden lg:flex lg:min-h-[88vh] lg:flex-col lg:justify-end">
           <img
             src="/images/hero-room.jpg"
-            alt="Seated eye-level view across a warm private therapy room toward a sunlit leather armchair"
+            alt="Two people sitting opposite each other in armchairs having a quiet therapy conversation"
             style={{
-              transform: `scale(${(1 + scrollProgress * 0.06).toFixed(4)})`,
+              transform: `scale(${(1 + scrollProgress * 0.05).toFixed(4)})`,
             }}
             className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-150 ease-out will-change-transform"
           />
-          {/* Localized bottom-left scrim so the armchair, table & sunlit window stay bright and clear */}
-          <div className="absolute inset-0 bg-gradient-to-tr from-[#141311]/90 via-[#141311]/35 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#141311]/85 to-transparent" />
+          {/* Bottom-only scrim so the two people in conversation remain bright and unobstructed */}
+          <div className="absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-[#141311] via-[#141311]/75 to-transparent" />
 
-          {/* Desktop Asymmetrical Composition */}
           <div
             style={{ opacity: Math.max(0.25, 1 - scrollProgress * 0.85) }}
-            className="relative z-10 mx-auto flex min-h-[86vh] max-w-6xl flex-col justify-between px-6 py-12"
+            className="relative z-10 mx-auto grid w-full max-w-6xl items-end gap-10 px-6 pb-12 pt-24 lg:grid-cols-12"
           >
-            {/* Subtle human conversation whisper near the second chair */}
-            <div className="mt-8 flex justify-end">
-              <div className="max-w-xs rounded-md border border-[#E6E2DE]/20 bg-[#141311]/70 p-4 backdrop-blur-md">
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src="/images/maya.jpg"
-                    alt="Maya"
-                    className="h-8 w-8 rounded-full border border-[#E6E2DE]/30 object-cover object-top"
-                  />
-                  <span className="font-mono-editorial text-[10px] uppercase tracking-wider text-[#FFB59F]">
-                    Illustrative · Session 02 · Continuing
-                  </span>
-                </div>
-                <p className="font-serif-editorial mt-2.5 text-sm leading-snug text-[#F5F0EC]">
-                  &ldquo;I cancelled one evening class on Wednesday, and then spent the night
-                  wondering if I was being selfish.&rdquo;
-                </p>
-              </div>
-            </div>
-
-            {/* Expressive Editorial Headline & Restrained CTA on lower-left */}
-            <div className="max-w-xl pb-4">
+            {/* Left: Expressive Headline & Restrained CTA */}
+            <div className="lg:col-span-7">
               <p className="font-mono-editorial mb-3 text-xs uppercase tracking-widest text-[#FFB59F]">
                 In The Room
               </p>
               <h1 className="font-serif-editorial text-5xl leading-[1.08] tracking-tight text-[#FDF8F5]">
-                Every conversation begins with being in the room.
+                Every conversation begins in the room.
               </h1>
-              <p className="mt-4 text-base leading-relaxed text-[#E6E2DE]/90">
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-[#E6E2DE]/90">
                 Practise real conversations with fictional AI clients. Listen, respond, explore
                 difficult moments and return to the same client across multiple sessions.
               </p>
-              <div className="mt-7 flex flex-wrap items-center gap-5">
+              <div className="mt-6 flex flex-wrap items-center gap-5">
                 <button
                   type="button"
                   onClick={() => {
@@ -458,16 +436,34 @@ export function PracticeDesk({
               </div>
               {authError && <p className="mt-3 text-xs text-[#FFB4AB]">{authError}</p>}
             </div>
+
+            {/* Right: Grounded Editorial Subtitle (no floating box) */}
+            <div className="border-l-2 border-[#B84A27] pl-5 lg:col-span-5 lg:pb-1">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/images/maya.jpg"
+                  alt="Maya"
+                  className="h-7 w-7 rounded-full border border-[#E6E2DE]/30 object-cover object-top"
+                />
+                <span className="font-mono-editorial text-[11px] uppercase tracking-wider text-[#FFB59F]">
+                  Illustrative · Session 02 · Maya
+                </span>
+              </div>
+              <p className="font-serif-editorial mt-2.5 text-base italic leading-relaxed text-[#F5F0EC]/95">
+                &ldquo;I cancelled one evening class on Wednesday, and then spent the night
+                wondering if I was being selfish.&rdquo;
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* Mobile Copy & Illustrative Whisper below the unobstructed room photo */}
+        {/* Mobile Copy & Grounded Caption below the unobstructed 16:9 photo */}
         <div className="px-4 pb-10 pt-2 sm:px-6 lg:hidden">
           <p className="font-mono-editorial mb-2 text-[11px] uppercase tracking-widest text-[#FFB59F]">
             In The Room
           </p>
           <h1 className="font-serif-editorial text-3xl leading-tight tracking-tight text-[#FDF8F5] sm:text-4xl">
-            Every conversation begins with being in the room.
+            Every conversation begins in the room.
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[#DEC0B8]">
             Practise real conversations with fictional AI clients. Listen, respond, explore
@@ -496,18 +492,11 @@ export function PracticeDesk({
           </div>
           {authError && <p className="mt-3 text-xs text-[#FFB4AB]">{authError}</p>}
 
-          <div className="mt-6 rounded-md border border-[#57423C] bg-[#1C1B19] p-4">
-            <div className="flex items-center gap-2.5">
-              <img
-                src="/images/maya.jpg"
-                alt="Maya"
-                className="h-7 w-7 rounded-full border border-[#57423C] object-cover object-top"
-              />
-              <span className="font-mono-editorial text-[10px] uppercase tracking-wider text-[#FFB59F]">
-                Illustrative · Session 02 · Continuing
-              </span>
-            </div>
-            <p className="font-serif-editorial mt-2 text-sm leading-snug text-[#E6E2DE]">
+          <div className="mt-6 border-l-2 border-[#B84A27] pl-4">
+            <span className="font-mono-editorial text-[10px] uppercase tracking-wider text-[#FFB59F]">
+              Illustrative · Session 02 · Maya
+            </span>
+            <p className="font-serif-editorial mt-1.5 text-sm italic leading-snug text-[#E6E2DE]">
               &ldquo;I cancelled one evening class on Wednesday, and then spent the night wondering
               if I was being selfish.&rdquo;
             </p>
