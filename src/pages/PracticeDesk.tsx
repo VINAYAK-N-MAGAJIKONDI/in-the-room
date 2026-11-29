@@ -312,7 +312,10 @@ export function PracticeDesk({
               Meet the Clients
             </a>
             <a href="#how-it-works" className="transition-colors hover:text-[#E6E2DE]">
-              How It Works
+              Therapist Journey
+            </a>
+            <a href="#use-cases" className="transition-colors hover:text-[#E6E2DE]">
+              Use Cases
             </a>
           </nav>
 
@@ -549,51 +552,185 @@ export function PracticeDesk({
           )}
         </section>
 
-        {/* How It Works — Concise 3-Step Therapist Flow */}
+        {/* 1. Complete Therapist Journey (How the Product Works) */}
         <section
           id="how-it-works"
-          className="mb-14 rounded-md border border-[#DEC0B8] bg-[#F8F3EF] p-6 sm:p-10"
+          className="mb-16 rounded-md border border-[#DEC0B8] bg-[#F8F3EF] p-6 sm:p-10"
         >
-          <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
-            02 · How It Works
-          </p>
-          <h2 className="mt-1 font-serif-editorial text-3xl text-[#1C1B19]">
-            Built around how real therapy unfolds
-          </h2>
+          <div className="mb-8 max-w-2xl">
+            <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
+              02 · How It Works (Therapist&apos;s Point of View)
+            </p>
+            <h2 className="mt-1 font-serif-editorial text-3xl text-[#1C1B19]">
+              Your complete journey, from sign-up to next week&apos;s session
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#57423C]">
+              In The Room is designed around the rhythm of real clinical work—not single-turn
+              prompts. Every step mirrors how a therapist prepares, listens, reflects, and builds
+              continuity over time.
+            </p>
+          </div>
 
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             <div className="rounded border border-[#DEC0B8] bg-white p-5">
-              <span className="font-mono-editorial text-xs text-[#973311]">STEP 01</span>
-              <h3 className="mt-1.5 font-serif-editorial text-xl text-[#1C1B19]">
-                Prepare without spoilers
+              <span className="font-mono-editorial text-xs text-[#973311]">01 · SIGN UP & CONTEXT</span>
+              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
+                Set your practice profile
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Read only what a therapist would know before the first knock—or choose Anonymous
-                to practise pure intake discovery from scratch.
+                Create an account with your training stage and primary focus (such as active
+                listening or working with silence). Your sessions remain private to your workspace,
+                and your profile tailors post-session feedback without altering client behaviour.
               </p>
             </div>
 
             <div className="rounded border border-[#DEC0B8] bg-white p-5">
-              <span className="font-mono-editorial text-xs text-[#973311]">STEP 02</span>
-              <h3 className="mt-1.5 font-serif-editorial text-xl text-[#1C1B19]">
-                Speak in a quiet room
+              <span className="font-mono-editorial text-xs text-[#973311]">02 · CHOOSE A CLIENT</span>
+              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
+                Review intake & hear their voice
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Real-time voice conversation with natural pacing. Clients don&apos;t hand you
-                breakthroughs on turn one—they respond to how you listen.
+                Browse your caseload and read only what a real therapist would know beforehand—or
+                pick <strong className="text-[#1C1B19]">Anonymous</strong> for a blank intake. Play
+                each client&apos;s pre-recorded voice intro before opening the room.
               </p>
             </div>
 
             <div className="rounded border border-[#DEC0B8] bg-white p-5">
-              <span className="font-mono-editorial text-xs text-[#973311]">STEP 03</span>
-              <h3 className="mt-1.5 font-serif-editorial text-xl text-[#1C1B19]">
-                Reflect, export & return
+              <span className="font-mono-editorial text-xs text-[#973311]">03 · LIVE VOICE SESSION</span>
+              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
+                Speak naturally in the room
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
-                Review your exact transcript, Gemini scorecard tailored to your training stage, and
-                export a PDF—while the client remembers everything for Session 2 and 3.
+                Have an unscripted, hands-free voice conversation. Clients pause, hesitate, deflect
+                abrupt questions, or open up gradually depending on how you listen and respond.
               </p>
             </div>
+
+            <div className="rounded border border-[#DEC0B8] bg-white p-5">
+              <span className="font-mono-editorial text-xs text-[#973311]">04 · TRANSCRIPT & SUMMARY</span>
+              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
+                Review what actually happened
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                When the session ends, your exact turn-by-turn transcript is saved alongside a
+                structured summary of topics discussed, client intentions, and unresolved threads.
+              </p>
+            </div>
+
+            <div className="rounded border border-[#DEC0B8] bg-white p-5">
+              <span className="font-mono-editorial text-xs text-[#973311]">05 · SCORECARD & PDF</span>
+              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
+                Reflect & export for supervision
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Inspect a formative Gemini reflection scorecard grounded in your transcript and
+                training stage, then export a formatted PDF report to bring into supervision.
+              </p>
+            </div>
+
+            <div className="rounded border border-[#DEC0B8] bg-white p-5">
+              <span className="font-mono-editorial text-xs text-[#973311]">06 · RETURN NEXT WEEK</span>
+              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
+                Continue the relationship
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Come back for Session 2 or 3. The client remembers what you actually explored—without
+                inventing advice you never gave—and brings new developments into the room.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Possible Use Cases */}
+        <section id="use-cases" className="mb-16">
+          <div className="mb-8 max-w-2xl">
+            <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
+              03 · Possible Use Cases
+            </p>
+            <h2 className="mt-1 font-serif-editorial text-3xl text-[#1C1B19]">
+              Situations, client scenarios & skills you can practise
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#57423C]">
+              Every client and session arc is built to help early-career therapists rehearse real
+              interpersonal challenges in a safe, repeatable environment.
+            </p>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
+              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
+                Blank-Slate Intake & Discovery
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Practise with <strong className="text-[#1C1B19]">Anonymous</strong> when almost no
+                background is given—learning to ask open questions, notice what isn&apos;t said,
+                and uncover hidden grief or caregiving exhaustion without jumping to conclusions.
+              </p>
+            </article>
+
+            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
+              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
+                Multi-Session Continuity & Follow-Up
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Reopen unresolved threads from Session 1 in Session 2 and 3 naturally—practising how
+                to check in on agreed reflections without sounding mechanical.
+              </p>
+            </article>
+
+            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
+              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
+                Caregiver Guilt & Boundary Work
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Work with <strong className="text-[#1C1B19]">Maya</strong>, who minimises her own
+                exhaustion and pivots to others&apos; needs—practising gentle reflection around
+                unspoken resentment and personal boundaries.
+              </p>
+            </article>
+
+            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
+              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
+                Identity, Coming Out & Family Pressure
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Support <strong className="text-[#1C1B19]">Kabir</strong> as he navigates living
+                openly as a gay man while staying deeply loyal to a traditional family—practising
+                cultural sensitivity without forcing a resolution.
+              </p>
+            </article>
+
+            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
+              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
+                Burnout, Transition & Restlessness
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Sit with <strong className="text-[#1C1B19]">Liam</strong>, a burnt-out traveller
+                searching for peace in India—practising how to stay with existential emptiness
+                rather than offering quick travel or meditation fixes.
+              </p>
+            </article>
+
+            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
+              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
+                Resisting the &ldquo;Fix-It&rdquo; Reflex
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Notice when you rush to give advice or reassurance. Use transcripts and scorecards
+                to practise tolerating silence, reflecting emotion, and handling client pushback.
+              </p>
+            </article>
+
+            <article className="rounded-md border border-[#DEC0B8] bg-white p-5">
+              <h3 className="font-serif-editorial text-lg text-[#1C1B19]">
+                Supervision & Pre-Practicum Prep
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Build spoken confidence before seeing real-world clients, and export clean PDF
+                session records to review pacing, attunement, and missed cues with a supervisor.
+              </p>
+            </article>
           </div>
         </section>
 
