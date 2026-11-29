@@ -373,62 +373,63 @@ export function PracticeDesk({
         </div>
       </header>
 
-      {/* Immersive Room Hero — Two people in conversation, bottom-anchored editorial composition */}
+      {/* Immersive Room Hero — Two people in conversation, editorial composition */}
       <section className="relative overflow-hidden bg-[#141311] text-[#E6E2DE]">
-        {/* Mobile: Unobstructed 16:9 conversation photo at top */}
-        <div className="relative aspect-[16/10] w-full overflow-hidden lg:hidden">
+        {/* Mobile: Deliberate crop framing both people in conversation, followed by readable copy */}
+        <div className="relative aspect-[4/3] w-full overflow-hidden sm:aspect-[16/10] lg:hidden">
           <img
             src="/images/hero-room.jpg"
             alt="Two people sitting opposite each other in armchairs having a quiet therapy conversation"
-            className="h-full w-full object-cover object-center"
+            className="h-full w-full object-cover object-[50%_22%]"
           />
-          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#141311] to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#141311] via-[#141311]/55 to-transparent" />
         </div>
 
-        {/* Desktop: Full-viewport cinematic side-angle conversation */}
-        <div className="relative hidden lg:flex lg:min-h-[88vh] lg:flex-col lg:justify-end">
+        {/* Desktop: Full-viewport cinematic side-angle conversation (fits above fold across laptop & 1080p screens) */}
+        <div className="relative hidden lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-end">
           <img
             src="/images/hero-room.jpg"
             alt="Two people sitting opposite each other in armchairs having a quiet therapy conversation"
             style={{
               transform: `scale(${(1 + scrollProgress * 0.05).toFixed(4)})`,
             }}
-            className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-150 ease-out will-change-transform"
+            className="absolute inset-0 h-full w-full object-cover object-[50%_25%] transition-transform duration-150 ease-out will-change-transform"
           />
-          {/* Bottom-only scrim so the two people in conversation remain bright and unobstructed */}
-          <div className="absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-[#141311] via-[#141311]/75 to-transparent" />
+          {/* Natural lower-edge & lower-left gradient scrim so text stays directly over the darker area without a box */}
+          <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[#141311]/95 via-[#141311]/55 to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-[60%] bg-gradient-to-r from-[#141311]/65 via-[#141311]/25 to-transparent" />
 
           <div
             style={{ opacity: Math.max(0.25, 1 - scrollProgress * 0.85) }}
-            className="relative z-10 mx-auto grid w-full max-w-6xl items-end gap-10 px-6 pb-12 pt-24 lg:grid-cols-12"
+            className="relative z-10 mx-auto grid w-full max-w-6xl items-end gap-8 px-6 pb-14 pt-20 lg:grid-cols-12 xl:pb-20"
           >
             {/* Left: Expressive Headline & Restrained CTA */}
             <div className="lg:col-span-7">
-              <p className="font-mono-editorial mb-3 text-xs uppercase tracking-widest text-[#FFB59F]">
+              <p className="font-mono-editorial mb-2.5 text-xs uppercase tracking-widest text-[#FFB59F] drop-shadow-[0_1px_6px_rgba(20,19,17,0.85)]">
                 In The Room
               </p>
-              <h1 className="font-serif-editorial text-5xl leading-[1.08] tracking-tight text-[#FDF8F5]">
+              <h1 className="font-serif-editorial text-4xl leading-[1.08] tracking-tight text-[#FDF8F5] drop-shadow-[0_2px_12px_rgba(20,19,17,0.85)] xl:text-5xl">
                 Every conversation begins in the room.
               </h1>
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-[#E6E2DE]/90">
+              <p className="mt-3.5 max-w-xl text-base leading-relaxed text-[#F5F0EC]/95 drop-shadow-[0_1px_8px_rgba(20,19,17,0.85)]">
                 Practise real conversations with fictional AI clients. Listen, respond, explore
                 difficult moments and return to the same client across multiple sessions.
               </p>
-              <div className="mt-6 flex flex-wrap items-center gap-5">
+              <div className="mt-5 flex flex-wrap items-center gap-5">
                 <button
                   type="button"
                   onClick={() => {
                     setModalTab('register');
                     setModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#B84A27] px-5 py-2.5 text-sm font-bold text-[#FFECE7] transition-colors hover:bg-[#973311]"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#B84A27] px-5 py-2.5 text-sm font-bold text-[#FFECE7] shadow-sm transition-colors hover:bg-[#973311]"
                 >
                   Start Practising
                   <ArrowRight className="h-4 w-4" />
                 </button>
                 <a
                   href="#clients"
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-[#F5F0EC] underline-offset-4 transition-colors hover:text-[#FFB59F] hover:underline"
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-[#F5F0EC] underline-offset-4 drop-shadow-[0_1px_6px_rgba(20,19,17,0.85)] transition-colors hover:text-[#FFB59F] hover:underline"
                 >
                   <Volume2 className="h-4 w-4 text-[#FFB59F]" />
                   Hear client intros
@@ -437,8 +438,8 @@ export function PracticeDesk({
               {authError && <p className="mt-3 text-xs text-[#FFB4AB]">{authError}</p>}
             </div>
 
-            {/* Right: Grounded Editorial Subtitle (no floating box) */}
-            <div className="border-l-2 border-[#B84A27] pl-5 lg:col-span-5 lg:pb-1">
+            {/* Right: Restrained Editorial Excerpt positioned cleanly within the hero */}
+            <div className="border-l-2 border-[#B84A27] pl-4 lg:col-span-4 lg:col-start-9 lg:pb-1">
               <div className="flex items-center gap-2.5">
                 <img
                   src="/images/maya.jpg"
@@ -449,7 +450,7 @@ export function PracticeDesk({
                   Illustrative · Session 02 · Maya
                 </span>
               </div>
-              <p className="font-serif-editorial mt-2.5 text-base italic leading-relaxed text-[#F5F0EC]/95">
+              <p className="font-serif-editorial mt-2 text-sm italic leading-relaxed text-[#F5F0EC]/95 xl:text-base">
                 &ldquo;I cancelled one evening class on Wednesday, and then spent the night
                 wondering if I was being selfish.&rdquo;
               </p>
