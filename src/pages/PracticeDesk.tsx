@@ -3,9 +3,12 @@ import {
   BrainCircuit,
   LogIn,
   LogOut,
+  Mic,
   RotateCcw,
   ShieldCheck,
+  Square,
   UserCheck,
+  Volume2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ClientSummaryCard, PublicAppConfig, TherapistProfile } from '../../shared/types';
@@ -24,73 +27,6 @@ interface PracticeDeskProps {
   onSignOut: () => void;
 }
 
-const JOURNEY_STAGES = [
-  {
-    num: '01',
-    title: 'Enter the platform',
-    desc: 'Step into a quiet practice desk free of clinical clutter—only your active clients, session notes, and open rooms.',
-    badge: 'READY',
-  },
-  {
-    num: '02',
-    title: 'Discover AI clients',
-    desc: 'Browse clients shaped by real human tensions—hesitation, family expectations, identity, and unspoken boundaries.',
-    badge: 'PROFILES',
-  },
-  {
-    num: '03',
-    title: 'Choose someone to practise with',
-    desc: 'Read only what a therapist would know before the first knock on the door—and listen to their brief voice intro.',
-    badge: 'INTAKE',
-  },
-  {
-    num: '04',
-    title: 'Enter a voice conversation',
-    desc: 'Speak naturally. Experience real pauses, guarded deflections, and the weight of timing your next question.',
-    badge: 'VOICE',
-  },
-  {
-    num: '05',
-    title: 'Review the session',
-    desc: 'Revisit turning points in the transcript, inspect your Gemini practice scorecard, and export a formatted PDF.',
-    badge: 'SCORECARD',
-  },
-  {
-    num: '06',
-    title: 'Return for another session',
-    desc: 'Come back days later. The client remembers what actually happened between you—and brings it into the next meeting.',
-    badge: 'CONTINUITY',
-  },
-];
-
-const PRACTICE_AREAS = [
-  {
-    title: 'Building relationships',
-    items: ['First sessions', 'Hesitant clients', 'Trust-building', 'Clients unsure what they need'],
-    highlight: false,
-  },
-  {
-    title: 'Exploring emotions',
-    items: ['Emotional awareness', 'Self-worth', 'Family expectations', 'Identity & life transitions'],
-    highlight: false,
-  },
-  {
-    title: 'Difficult conversations',
-    items: ['Avoidance', 'Resistance', 'Disagreement', 'Silence', 'Boundaries'],
-    highlight: false,
-  },
-  {
-    title: 'Continuity',
-    items: ['Following up on previous discussions', 'Unresolved concerns', 'Recurring patterns', 'New developments'],
-    highlight: true,
-  },
-  {
-    title: 'Conversational skills',
-    items: ['Open-ended questions', 'Active listening', 'Reflection', 'Avoiding premature solutions'],
-    highlight: false,
-  },
-];
-
 export function PracticeDesk({
   clients,
   config,
@@ -103,9 +39,17 @@ export function PracticeDesk({
   onSignOut,
 }: PracticeDeskProps) {
   const [modalOpen, setModalOpen] = useState(false);
-  const [modalTab, setModalTab] = useState<'login' | 'register'>('login');
+  const [modalTab, setModalTab] = useState<'login' | 'register'>('register');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [playingClientId, setPlayingClientId] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      audioRef.current?.pause();
+    };
+  }, []);
 
   useEffect(() => {
     if (!config?.googleClientId || therapist || !googleBtnRef.current) return;
@@ -160,6 +104,190 @@ export function PracticeDesk({
     document.head.appendChild(script);
   }, [config?.googleClientId, therapist, onAuthenticated]);
 
+  async function toggleCardIntro(clientId: string) {
+    if (playingClientId === clientId && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      setPlayingClientId(null);
+      return;
+    }
+
+    audioRef.current?.pause();
+    const audio = new Audio(`/audio/${encodeURIComponent(clientId)}-intro.wav`);
+    audioRef.current = audio;
+    audio.onended = () => setPlayingClientId(null);
+    audio.onerror = () => setPlayingClientId(null);
+    try {
+      await audio.play();
+      setPlayingClientId(clientId);
+    } catch {
+      setPlayingClientId(null);
+    }
+  }
+
+  // ============================================================================
+  // LOGGED-IN PRACTICE DESK (Quiet, focused therapist workspace)
+  // ============================================================================
+  if (therapist) {
+    return (
+      <div className="min-h-screen bg-[#FDF8F5] text-[#1C1B19]">
+        <header className="border-b border-[#DEC0B8] bg-[#F8F3EF] px-4 sm:px-6">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <span className="h-2 w-2 rounded-full bg-[#B84A27]" aria-hidden="true" />
+              <span className="font-serif-editorial text-xl text-[#1C1B19]">In The Room</span>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <span className="hidden text-xs font-bold text-[#57423C] sm:inline">
+                {therapist.name}
+              </span>
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#8B716A] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+          {/* Therapist Context Banner */}
+          <section className="mb-10 flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#DEC0B8] bg-white p-6">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FCDCD3] text-[#973311]">
+                <UserCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <h1 className="font-serif-editorial text-2xl text-[#1C1B19]">
+                  Welcome back, {therapist.name}
+                </h1>
+                <p className="font-mono-editorial mt-0.5 text-[11px] uppercase tracking-wider text-[#57423C]">
+                  {therapist.trainingLevel || 'Early-career trainee'} · Focus:{' '}
+                  {therapist.focusArea || 'Active listening & continuity'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onResetWorkspace}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#DEC0B8] px-3.5 py-1.5 text-xs font-bold text-[#57423C] transition-colors hover:border-[#BA1A1A] hover:text-[#BA1A1A]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset My Sessions
+            </button>
+          </section>
+
+          {/* Active Caseload */}
+          <section aria-labelledby="caseload-heading" className="mb-12">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
+                  Practice Desk
+                </p>
+                <h2
+                  id="caseload-heading"
+                  className="mt-1 font-serif-editorial text-3xl text-[#1C1B19]"
+                >
+                  Your Practice Clients
+                </h2>
+              </div>
+              <span className="text-xs text-[#57423C]">
+                Select a client to review notes or begin your next session
+              </span>
+            </div>
+
+            {loading ? (
+              <div className="grid gap-6 sm:grid-cols-2">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="h-64 animate-pulse rounded-md border border-[#DEC0B8] bg-white p-6"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="grid gap-6 sm:grid-cols-2">
+                {clients.map((client) => (
+                  <article
+                    key={client.id}
+                    className="flex flex-col justify-between overflow-hidden rounded-md border border-[#DEC0B8] bg-white transition-colors hover:border-[#973311]"
+                  >
+                    <div className="grid sm:grid-cols-12">
+                      <div className="aspect-[4/3] overflow-hidden bg-[#F2EDE9] sm:col-span-5 sm:aspect-auto sm:h-full">
+                        <img
+                          src={client.imageUrl}
+                          alt={client.name}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      </div>
+                      <div className="flex flex-col justify-between p-5 sm:col-span-7">
+                        <div>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <h3 className="font-serif-editorial text-2xl text-[#1C1B19]">
+                              {client.name}
+                            </h3>
+                            <span className="font-mono-editorial text-[11px] text-[#57423C]">
+                              {client.age} · {client.location.toUpperCase()}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs font-bold text-[#973311]">
+                            {client.occupation}
+                          </p>
+                          <p className="mt-3 text-sm leading-relaxed text-[#57423C]">
+                            {client.presentingConcern}
+                          </p>
+                        </div>
+
+                        <div className="mt-5 flex items-center justify-between border-t border-[#DEC0B8] pt-3.5">
+                          <div className="font-mono-editorial text-[11px] text-[#57423C]">
+                            {client.sessionCount === 0
+                              ? 'SESSION 01 READY'
+                              : `${client.sessionCount} COMPLETED`}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onSelectClient(client.id)}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#973311] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#B84A27]"
+                          >
+                            {client.sessionCount === 0 ? 'Open Client' : 'Continue'}
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-[#DEC0B8] pt-6 text-xs text-[#57423C]">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-[#973311]" />
+              <span>Simulated training environment · Fictional clients only</span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenInspector}
+              className="inline-flex items-center gap-1.5 font-bold text-[#57423C] hover:text-[#973311]"
+            >
+              <BrainCircuit className="h-3.5 w-3.5" />
+              Developer Memory Inspector
+            </button>
+          </footer>
+        </main>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // GUEST PRODUCT LANDING PAGE (Shows the product from the therapist's journey)
+  // ============================================================================
   return (
     <div className="min-h-screen bg-[#FDF8F5] text-[#1C1B19]">
       <OnboardingModal
@@ -168,7 +296,8 @@ export function PracticeDesk({
         onClose={() => setModalOpen(false)}
         onAuthenticated={onAuthenticated}
       />
-      {/* Minimal Editorial Header */}
+
+      {/* Minimal Product Header */}
       <header className="sticky top-0 z-40 border-b border-[#57423C]/30 bg-[#141311]/95 text-[#E6E2DE] backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:h-16 sm:px-6">
           <div className="flex items-center gap-2">
@@ -180,351 +309,310 @@ export function PracticeDesk({
 
           <nav className="hidden items-center gap-7 text-xs text-[#DEC0B8] md:flex">
             <a href="#clients" className="transition-colors hover:text-[#E6E2DE]">
-              Practice Clients
+              Meet the Clients
             </a>
-            <a href="#journey" className="transition-colors hover:text-[#E6E2DE]">
-              The Journey
-            </a>
-            <a href="#practice-areas" className="transition-colors hover:text-[#E6E2DE]">
-              Clinical Range
+            <a href="#how-it-works" className="transition-colors hover:text-[#E6E2DE]">
+              How It Works
             </a>
           </nav>
 
           <div className="flex items-center gap-2">
+            {config?.googleClientId && <div ref={googleBtnRef} className="hidden sm:block" />}
             <button
               type="button"
-              onClick={onOpenInspector}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#57423C] px-3 py-1.5 text-[11px] font-bold text-[#DEC0B8] transition-colors hover:border-[#FFB59F] hover:text-[#E6E2DE] sm:px-3.5 sm:text-xs"
+              onClick={() => {
+                setModalTab('login');
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#57423C] px-3.5 py-1.5 text-xs font-bold text-[#E6E2DE] transition-colors hover:border-[#FFB59F]"
             >
-              <BrainCircuit className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Memory Inspector</span>
-              <span className="sm:hidden">Memory</span>
+              <LogIn className="h-3.5 w-3.5" />
+              Sign In
             </button>
-            <a
-              href="#clients"
-              className="rounded-full bg-[#B84A27] px-3.5 py-1.5 text-[11px] font-bold text-[#FFECE7] transition-colors hover:bg-[#973311] sm:px-4 sm:text-xs"
+            <button
+              type="button"
+              onClick={() => {
+                setModalTab('register');
+                setModalOpen(true);
+              }}
+              className="rounded-full bg-[#B84A27] px-4 py-1.5 text-xs font-bold text-[#FFECE7] transition-colors hover:bg-[#973311]"
             >
-              Step in
-            </a>
+              Start Practising
+            </button>
           </div>
         </div>
       </header>
 
-      {/* Dark Opening Hero */}
-      <section className="relative overflow-hidden border-b border-[#57423C]/40 bg-[#0F0E0C] px-6 py-24 text-[#E6E2DE]">
+      {/* Product Hero: Shows the value AND a live glimpse inside the room */}
+      <section className="relative overflow-hidden border-b border-[#57423C]/40 bg-[#0F0E0C] px-4 py-14 text-[#E6E2DE] sm:px-6 sm:py-20">
         <div className="absolute inset-0">
           <img
             src="/images/hero-room.jpg"
             alt="Quiet therapy room with two leather armchairs in late afternoon window light"
-            className="h-full w-full object-cover object-center opacity-55"
+            className="h-full w-full object-cover object-center opacity-35"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0F0E0C] via-[#141311]/75 to-[#141311]/45" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0F0E0C] via-[#141311]/90 to-[#141311]/75" />
         </div>
-        <div className="relative z-10 mx-auto grid max-w-6xl gap-8 lg:grid-cols-12 lg:items-end">
-          <div className="lg:col-span-8">
+
+        <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-6">
             <p className="font-mono-editorial mb-3 text-xs uppercase tracking-widest text-[#FFB59F]">
-              Voice AI Practice Environment
+              Voice AI Practice for Therapists
             </p>
             <h1 className="font-serif-editorial text-4xl leading-tight tracking-tight text-[#E6E2DE] sm:text-5xl">
-              Every conversation opens something.
+              Practise real therapy conversations across sessions.
             </h1>
-          </div>
-          <div className="border-t border-[#57423C]/60 pt-5 lg:col-span-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-            <p className="text-base leading-relaxed text-[#DEC0B8]">
-              A quiet space to practise the conversations that shape a therapist—with clients who
-              remember what happened between you across sessions.
+            <p className="mt-4 text-base leading-relaxed text-[#DEC0B8]">
+              Speak live with AI clients who hesitate, deflect, and remember what you actually
+              discussed last week—then review your transcript and tailored reflection scorecard.
             </p>
+
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setModalTab('register');
+                  setModalOpen(true);
+                }}
+                className="inline-flex items-center gap-2 rounded-full bg-[#B84A27] px-6 py-3 text-sm font-bold text-[#FFECE7] transition-colors hover:bg-[#973311]"
+              >
+                Create Therapist Account
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <a
+                href="#clients"
+                className="inline-flex items-center gap-2 rounded-full border border-[#57423C] bg-[#1C1B19]/80 px-5 py-3 text-sm font-bold text-[#E6E2DE] transition-colors hover:border-[#FFB59F]"
+              >
+                <Volume2 className="h-4 w-4 text-[#FFB59F]" />
+                Hear Client Intros
+              </a>
+            </div>
+            {authError && <p className="mt-3 text-xs text-[#FFB4AB]">{authError}</p>}
+          </div>
+
+          {/* Live Product Preview Window */}
+          <div className="lg:col-span-6">
+            <div className="overflow-hidden rounded-lg border border-[#57423C] bg-[#141311]/95 shadow-2xl">
+              <div className="flex items-center justify-between border-b border-[#57423C] bg-[#0F0E0C] px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#B84A27]" />
+                  <span className="font-serif-editorial text-sm text-[#E6E2DE]">
+                    Maya · Session 02
+                  </span>
+                </div>
+                <span className="font-mono-editorial text-[11px] text-[#7DD1FA]">
+                  3 MEMORIES LINKED
+                </span>
+              </div>
+
+              <div className="space-y-4 p-5">
+                <div className="flex items-center gap-3.5">
+                  <img
+                    src="/images/maya.jpg"
+                    alt="Maya"
+                    className="h-12 w-12 rounded-full border border-[#57423C] object-cover object-top"
+                  />
+                  <div>
+                    <p className="font-mono-editorial text-[11px] text-[#FFB59F]">
+                      LIVE VOICE · DEEPGRAM FLUX PRIYA
+                    </p>
+                    <p className="text-xs text-[#DEC0B8]">
+                      Listening & responding in real time
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-3 border-t border-[#57423C]/60 pt-4 text-sm">
+                  <div>
+                    <span className="font-mono-editorial text-[10px] text-[#FFB59F]">
+                      YOU (THERAPIST)
+                    </span>
+                    <p className="mt-0.5 text-[#DEC0B8]">
+                      &ldquo;Last week you mentioned feeling guilty whenever you say no to your
+                      parents. Did anything come up this week?&rdquo;
+                    </p>
+                  </div>
+                  <div className="rounded-r border-l-2 border-[#B84A27] bg-[#1C1B19] p-3">
+                    <span className="font-mono-editorial text-[10px] text-[#A68B83]">
+                      MAYA · RECALLING SESSION 01
+                    </span>
+                    <p className="font-serif-editorial mt-0.5 text-base text-[#E6E2DE]">
+                      &ldquo;Actually yes... I cancelled one evening class on Wednesday, and then
+                      spent the whole night wondering if I was being selfish.&rdquo;
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-[#57423C]/60 pt-3 text-[11px] text-[#A68B83]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mic className="h-3.5 w-3.5 text-[#FFB59F]" />
+                    Full-duplex voice · Instant barge-in
+                  </span>
+                  <span className="font-mono-editorial text-[#7DD1FA]">SCORECARD & PDF</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Main Warm Ivory Practice Desk */}
-      <main className="mx-auto max-w-6xl px-6 py-12">
-        {/* Therapist Sign-In / Account Bar */}
-        <section className="mb-12 rounded-md border border-[#DEC0B8] bg-white p-6">
-          {therapist ? (
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                {therapist.pictureUrl ? (
-                  <img
-                    src={therapist.pictureUrl}
-                    alt={therapist.name}
-                    className="h-10 w-10 rounded-full border border-[#DEC0B8]"
-                  />
-                ) : (
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FCDCD3] text-[#973311]">
-                    <UserCheck className="h-5 w-5" />
-                  </div>
-                )}
-                <div>
-                  <div className="text-sm font-bold text-[#1C1B19]">
-                    {therapist.name}
-                    {therapist.email ? (
-                      <span className="ml-2 text-xs font-normal text-[#57423C]">
-                        ({therapist.email})
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="font-mono-editorial mt-0.5 text-[11px] uppercase tracking-wider text-[#57423C]">
-                    {therapist.trainingLevel || 'Early-career trainee'} ·{' '}
-                    {therapist.focusArea || 'General counselling practice'}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={onResetWorkspace}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#DEC0B8] px-3.5 py-1.5 text-xs font-bold text-[#57423C] transition-colors hover:border-[#BA1A1A] hover:text-[#BA1A1A]"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Data
-                </button>
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#8B716A] px-3.5 py-1.5 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311]"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Switch Therapist
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <p className="font-mono-editorial text-[11px] uppercase tracking-widest text-[#973311]">
-                    Therapist Access
-                  </p>
-                  <h2 className="mt-0.5 font-serif-editorial text-xl text-[#1C1B19]">
-                    Sign in to begin live sessions
-                  </h2>
-                  <p className="mt-1 text-xs text-[#57423C]">
-                    You can listen to client voice introductions freely. Sign in so your sessions,
-                    transcripts, and scorecards are saved separately for your account.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {config?.googleClientId && <div ref={googleBtnRef} />}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setModalTab('login');
-                      setModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#8B716A] bg-white px-4 py-2 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311]"
-                  >
-                    <LogIn className="h-3.5 w-3.5" />
-                    Sign In
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setModalTab('register');
-                      setModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#973311] px-5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#B84A27]"
-                  >
-                    Create Account
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-              {authError && <p className="mt-2 text-xs text-[#BA1A1A]">{authError}</p>}
-            </div>
-          )}
-        </section>
-
-        {/* Practice Clients */}
+      <main className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        {/* Meet the Clients (Play Intro directly on card!) */}
         <section id="clients" aria-labelledby="clients-heading" className="mb-16">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
-                Active Caseload
+                01 · Meet the Clients
               </p>
               <h2 id="clients-heading" className="mt-1 font-serif-editorial text-3xl text-[#1C1B19]">
-                Practice Clients
+                Listen before you step into the room
               </h2>
             </div>
             <span className="text-xs text-[#57423C]">
-              Select a client to hear their pre-recorded introduction & begin
+              Preview any client&apos;s voice introduction now — sign in when ready to talk
             </span>
           </div>
 
           {loading ? (
             <div className="grid gap-6 sm:grid-cols-2">
-              {[0, 1].map((i) => (
+              {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="h-56 animate-pulse rounded-md border border-[#DEC0B8] bg-white p-6"
+                  className="h-64 animate-pulse rounded-md border border-[#DEC0B8] bg-white p-6"
                 />
               ))}
             </div>
           ) : (
             <div className="grid gap-6 sm:grid-cols-2">
-              {clients.map((client) => (
-                <article
-                  key={client.id}
-                  className="flex flex-col justify-between overflow-hidden rounded-md border border-[#DEC0B8] bg-white transition-colors hover:border-[#973311]"
-                >
-                  <div>
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#F2EDE9]">
-                      <img
-                        src={client.imageUrl}
-                        alt={client.name}
-                        className="h-full w-full object-cover object-top"
-                      />
-                    </div>
-                    <div className="p-6 pb-0">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="font-serif-editorial text-2xl text-[#1C1B19]">
-                          {client.name}
-                        </h3>
-                        <span className="font-mono-editorial text-xs text-[#57423C]">
-                          {client.age} · {client.location.toUpperCase()}
-                        </span>
+              {clients.map((client) => {
+                const isPlaying = playingClientId === client.id;
+                return (
+                  <article
+                    key={client.id}
+                    className="flex flex-col justify-between overflow-hidden rounded-md border border-[#DEC0B8] bg-white transition-colors hover:border-[#973311]"
+                  >
+                    <div className="grid sm:grid-cols-12">
+                      <div className="aspect-[4/3] overflow-hidden bg-[#F2EDE9] sm:col-span-5 sm:aspect-auto sm:h-full">
+                        <img
+                          src={client.imageUrl}
+                          alt={client.name}
+                          className="h-full w-full object-cover object-top"
+                        />
                       </div>
-                      <p className="mt-1 text-sm font-bold text-[#973311]">{client.occupation}</p>
-                      <p className="mt-3 text-sm leading-relaxed text-[#57423C]">
-                        {client.presentingConcern}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="m-6 mt-5 flex items-center justify-between border-t border-[#DEC0B8] pt-4">
-                    <div className="font-mono-editorial text-xs text-[#57423C]">
-                      {therapist ? (
-                        <>
-                          <div>
-                            {client.sessionCount === 0
-                              ? 'NO SESSIONS YET'
-                              : `${client.sessionCount} COMPLETED ${
-                                  client.sessionCount === 1 ? 'SESSION' : 'SESSIONS'
-                                }`}
+                      <div className="flex flex-col justify-between p-5 sm:col-span-7">
+                        <div>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <h3 className="font-serif-editorial text-2xl text-[#1C1B19]">
+                              {client.name}
+                            </h3>
+                            <span className="font-mono-editorial text-[11px] text-[#57423C]">
+                              {client.age} · {client.location.toUpperCase()}
+                            </span>
                           </div>
-                          {client.lastSessionDate && (
-                            <div className="mt-0.5 text-[11px] text-[#8B716A]">
-                              Last: {new Date(client.lastSessionDate).toLocaleDateString()}
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <span>PRE-RECORDED INTRO AVAILABLE</span>
-                      )}
-                    </div>
+                          <p className="mt-1 text-xs font-bold text-[#973311]">
+                            {client.occupation}
+                          </p>
+                          <p className="mt-3 text-sm leading-relaxed text-[#57423C]">
+                            {client.presentingConcern}
+                          </p>
+                        </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onSelectClient(client.id)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#973311] px-5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#B84A27]"
-                    >
-                      Open Client
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </article>
-              ))}
+                        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#DEC0B8] pt-3.5">
+                          <button
+                            type="button"
+                            onClick={() => void toggleCardIntro(client.id)}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#DEC0B8] bg-[#FDF8F5] px-3 py-1.5 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311]"
+                          >
+                            {isPlaying ? (
+                              <Square className="h-3 w-3 text-[#B84A27]" />
+                            ) : (
+                              <Volume2 className="h-3 w-3 text-[#973311]" />
+                            )}
+                            {isPlaying ? 'Stop Intro' : 'Play Intro'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => onSelectClient(client.id)}
+                            className="inline-flex items-center gap-1 text-xs font-bold text-[#973311] hover:underline"
+                          >
+                            View Profile
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
 
-        {/* 6-Stage Therapist Journey */}
-        <section id="journey" className="mb-16">
-          <div className="mb-8 grid gap-6 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-7">
-              <p className="font-mono-editorial mb-2 text-xs uppercase tracking-widest text-[#973311]">
-                The Therapist&apos;s Journey
+        {/* How It Works — Concise 3-Step Therapist Flow */}
+        <section
+          id="how-it-works"
+          className="mb-14 rounded-md border border-[#DEC0B8] bg-[#F8F3EF] p-6 sm:p-10"
+        >
+          <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
+            02 · How It Works
+          </p>
+          <h2 className="mt-1 font-serif-editorial text-3xl text-[#1C1B19]">
+            Built around how real therapy unfolds
+          </h2>
+
+          <div className="mt-8 grid gap-6 md:grid-cols-3">
+            <div className="rounded border border-[#DEC0B8] bg-white p-5">
+              <span className="font-mono-editorial text-xs text-[#973311]">STEP 01</span>
+              <h3 className="mt-1.5 font-serif-editorial text-xl text-[#1C1B19]">
+                Prepare without spoilers
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Read only what a therapist would know before the first knock—or choose Anonymous
+                to practise pure intake discovery from scratch.
               </p>
-              <h2 className="font-serif-editorial text-3xl text-[#1C1B19] sm:text-4xl">
-                From quiet preparation to the next week&apos;s return.
-              </h2>
             </div>
-            <p className="text-sm leading-relaxed text-[#57423C] lg:col-span-5">
-              Each stage mirrors real clinical rhythm—choosing a client, sitting in the silence,
-              and carrying what was said into the next session.
-            </p>
-          </div>
 
-          <div className="divide-y divide-[#DEC0B8] border-b border-t border-[#DEC0B8]">
-            {JOURNEY_STAGES.map((stage) => (
-              <div
-                key={stage.num}
-                className="grid items-center gap-4 py-6 sm:grid-cols-12 sm:gap-6"
-              >
-                <div className="font-mono-editorial text-sm text-[#973311] sm:col-span-1">
-                  {stage.num}
-                </div>
-                <div className="sm:col-span-4">
-                  <h3 className="font-serif-editorial text-xl text-[#1C1B19]">{stage.title}</h3>
-                </div>
-                <div className="text-sm leading-relaxed text-[#57423C] sm:col-span-5">
-                  {stage.desc}
-                </div>
-                <div className="sm:col-span-2 sm:text-right">
-                  <span className="font-mono-editorial inline-block rounded-sm border border-[#DEC0B8] bg-[#F2EDE9] px-2.5 py-1 text-[11px] text-[#57423C]">
-                    {stage.badge}
-                  </span>
-                </div>
-              </div>
-            ))}
+            <div className="rounded border border-[#DEC0B8] bg-white p-5">
+              <span className="font-mono-editorial text-xs text-[#973311]">STEP 02</span>
+              <h3 className="mt-1.5 font-serif-editorial text-xl text-[#1C1B19]">
+                Speak in a quiet room
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Real-time voice conversation with natural pacing. Clients don&apos;t hand you
+                breakthroughs on turn one—they respond to how you listen.
+              </p>
+            </div>
+
+            <div className="rounded border border-[#DEC0B8] bg-white p-5">
+              <span className="font-mono-editorial text-xs text-[#973311]">STEP 03</span>
+              <h3 className="mt-1.5 font-serif-editorial text-xl text-[#1C1B19]">
+                Reflect, export & return
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Review your exact transcript, Gemini scorecard tailored to your training stage, and
+                export a PDF—while the client remembers everything for Session 2 and 3.
+              </p>
+            </div>
           </div>
         </section>
 
-        {/* What Therapists Can Practise */}
-        <section id="practice-areas" className="mb-14">
-          <div className="mb-8">
-            <p className="font-mono-editorial mb-2 text-xs uppercase tracking-widest text-[#973311]">
-              Clinical Range
-            </p>
-            <h2 className="font-serif-editorial text-3xl text-[#1C1B19]">
-              What therapists can practise.
-            </h2>
+        <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-[#DEC0B8] pt-6 text-xs text-[#57423C]">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-[#973311]" />
+            <span>
+              Simulated training environment · Fictional clients only · Do not enter real patient
+              data
+            </span>
           </div>
-
-          <div className="divide-y divide-[#DEC0B8] border-b border-t border-[#DEC0B8]">
-            {PRACTICE_AREAS.map((area) => (
-              <div
-                key={area.title}
-                className={`grid items-baseline gap-4 py-6 sm:grid-cols-12 ${
-                  area.highlight ? '-mx-4 bg-[#F8F3EF] px-4' : ''
-                }`}
-              >
-                <div className="sm:col-span-4">
-                  <h3
-                    className={`font-serif-editorial text-xl ${
-                      area.highlight ? 'text-[#973311]' : 'text-[#1C1B19]'
-                    }`}
-                  >
-                    {area.title}
-                  </h3>
-                </div>
-                <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-[#57423C] sm:col-span-8">
-                  {area.items.map((item, idx) => (
-                    <span key={item} className="inline-flex items-center gap-5">
-                      <span>{item}</span>
-                      {idx < area.items.length - 1 && (
-                        <span aria-hidden="true" className="text-[#DEC0B8]">
-                          ·
-                        </span>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <footer className="flex items-start gap-3 rounded-md border border-[#DEC0B8] bg-[#F8F3EF] p-5 text-xs leading-relaxed text-[#57423C]">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#973311]" />
-          <div>
-            <strong className="font-bold text-[#1C1B19]">Simulated training environment.</strong>{' '}
-            All clients are fictional AI simulations. Do not enter real patient or clinical data.
-            Practice scorecards offer formative reflection and do not replace professional
-            supervision.
-          </div>
+          <button
+            type="button"
+            onClick={onOpenInspector}
+            className="inline-flex items-center gap-1.5 font-bold text-[#57423C] hover:text-[#973311]"
+          >
+            <BrainCircuit className="h-3.5 w-3.5" />
+            Developer Memory Inspector
+          </button>
         </footer>
       </main>
     </div>
