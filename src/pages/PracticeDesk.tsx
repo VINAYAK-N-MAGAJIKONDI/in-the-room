@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import type { ClientSummaryCard, PublicAppConfig, TherapistProfile } from '../../shared/types';
 import { OnboardingModal } from '../components/OnboardingModal';
+import { ParallaxFrame, RevealBlock } from '../components/ParallaxFrame';
 import {
   THERAPIST_JOURNEY_STAGES,
   THREE_SESSION_CONTINUITY,
@@ -391,7 +392,7 @@ export function PracticeDesk({
             src="/images/hero-room.jpg"
             alt="Two people sitting opposite each other in armchairs having a quiet therapy conversation"
             style={{
-              transform: `scale(${(1 + scrollProgress * 0.05).toFixed(4)})`,
+              transform: `translate3d(0, ${(scrollProgress * 28).toFixed(1)}px, 0) scale(${(1.03 + scrollProgress * 0.05).toFixed(4)})`,
             }}
             className="absolute inset-0 h-full w-full object-cover object-[50%_25%] transition-transform duration-150 ease-out will-change-transform"
           />
@@ -599,22 +600,34 @@ export function PracticeDesk({
         </section>
 
         {/* 2. Complete Therapist Journey (6 Stages + 3-Session Continuity) */}
-        <section
-          id="how-it-works"
-          className="mb-16 rounded-md border border-[#DEC0B8] bg-[#F8F3EF] p-6 sm:p-10"
-        >
-          <div className="mb-8 max-w-2xl">
-            <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
-              02 · Therapist Journey
-            </p>
-            <h2 className="mt-1 font-serif-editorial text-3xl text-[#1C1B19]">
-              How the experience works, from first meeting to next week&apos;s return
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#57423C]">
-              In The Room is not a reset-per-turn chatbot. Each stage is built around how a
-              therapist prepares, listens, reflects, and continues a conversation across sessions.
-            </p>
-          </div>
+        <RevealBlock className="mb-16">
+          <section
+            id="how-it-works"
+            className="rounded-md border border-[#DEC0B8] bg-[#F8F3EF] p-6 sm:p-10"
+          >
+            <div className="mb-8 grid items-center gap-6 lg:grid-cols-12 lg:gap-10">
+              <div className="lg:col-span-6">
+                <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
+                  02 · Therapist Journey
+                </p>
+                <h2 className="mt-1 font-serif-editorial text-3xl text-[#1C1B19]">
+                  How the experience works, from first meeting to next week&apos;s return
+                </h2>
+                <p className="mt-2.5 text-sm leading-relaxed text-[#57423C]">
+                  In The Room is not a reset-per-turn chatbot. Each stage is built around how a
+                  therapist prepares, listens, reflects, and continues a conversation across
+                  sessions.
+                </p>
+              </div>
+              <div className="lg:col-span-6">
+                <ParallaxFrame
+                  src="/images/reflection-desk.jpg"
+                  alt="Open linen-bound session notebook, pen, and ceramic mug of tea beside a sunlit armchair"
+                  range={26}
+                  className="h-52 rounded-md border border-[#DEC0B8] sm:h-64"
+                />
+              </div>
+            </div>
 
           <div className="divide-y divide-[#DEC0B8] border-b border-t border-[#DEC0B8]">
             {THERAPIST_JOURNEY_STAGES.map((stage) => (
@@ -688,9 +701,31 @@ export function PracticeDesk({
             </p>
           </div>
         </section>
+        </RevealBlock>
+
+        {/* Quiet Editorial Parallax Interlude between Journey & Use Cases */}
+        <RevealBlock className="mb-16">
+          <ParallaxFrame
+            src="/images/between-sessions.jpg"
+            alt="Quiet sunlit therapy room with two empty armchairs facing each other across a woven rug"
+            range={38}
+            className="h-60 rounded-md border border-[#DEC0B8] sm:h-72 lg:h-80"
+          >
+            <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#141311]/85 via-[#141311]/35 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 z-10 p-5 sm:p-8">
+              <p className="font-mono-editorial text-[11px] uppercase tracking-widest text-[#FFB59F]">
+                Between Sessions · Continuity
+              </p>
+              <p className="font-serif-editorial mt-1 max-w-xl text-xl text-[#FDF8F5] sm:text-2xl">
+                The room stays steady while the story deepens.
+              </p>
+            </div>
+          </ParallaxFrame>
+        </RevealBlock>
 
         {/* 3. Possible Use Cases (5 Categories · 26 Discoverable Scenarios) */}
-        <section id="use-cases" className="mb-16">
+        <RevealBlock className="mb-16">
+        <section id="use-cases">
           <div className="mb-8 max-w-2xl">
             <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
               03 · Use Cases
@@ -782,6 +817,7 @@ export function PracticeDesk({
             ))}
           </div>
         </section>
+        </RevealBlock>
 
         <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-[#DEC0B8] pt-6 text-xs text-[#57423C]">
           <div className="flex items-center gap-2">
