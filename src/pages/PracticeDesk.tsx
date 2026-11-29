@@ -20,6 +20,13 @@ import {
 } from '../data/landingContent';
 import { signInWithGoogle } from '../lib/api';
 
+const CLIENT_PORTRAIT_POSITION: Record<string, string> = {
+  anonymous: 'object-[50%_22%] sm:object-top',
+  maya: 'object-[50%_20%] sm:object-top',
+  kabir: 'object-[50%_38%] sm:object-top',
+  liam: 'object-[50%_18%] sm:object-top',
+};
+
 interface PracticeDeskProps {
   clients: ClientSummaryCard[];
   config: PublicAppConfig | null;
@@ -248,11 +255,13 @@ export function PracticeDesk({
                     className="flex flex-col justify-between overflow-hidden rounded-md border border-[#DEC0B8] bg-white transition-colors hover:border-[#973311]"
                   >
                     <div className="grid sm:grid-cols-12">
-                      <div className="aspect-[16/10] overflow-hidden bg-[#F2EDE9] sm:col-span-5 sm:aspect-auto sm:h-full">
+                      <div className="aspect-square overflow-hidden bg-[#F2EDE9] sm:col-span-5 sm:aspect-auto sm:h-full">
                         <img
                           src={client.imageUrl}
                           alt={client.name}
-                          className="h-full w-full object-cover object-top"
+                          className={`h-full w-full object-cover ${
+                            CLIENT_PORTRAIT_POSITION[client.id] || 'object-[50%_22%] sm:object-top'
+                          }`}
                         />
                       </div>
                       <div className="flex flex-col justify-between p-4 sm:col-span-7 sm:p-5">
@@ -544,11 +553,13 @@ export function PracticeDesk({
                     className="flex flex-col justify-between overflow-hidden rounded-md border border-[#DEC0B8] bg-white transition-colors hover:border-[#973311]"
                   >
                     <div className="grid sm:grid-cols-12">
-                      <div className="aspect-[4/3] overflow-hidden bg-[#F2EDE9] sm:col-span-5 sm:aspect-auto sm:h-full">
+                      <div className="aspect-square overflow-hidden bg-[#F2EDE9] sm:col-span-5 sm:aspect-auto sm:h-full">
                         <img
                           src={client.imageUrl}
                           alt={client.name}
-                          className="h-full w-full object-cover object-top"
+                          className={`h-full w-full object-cover ${
+                            CLIENT_PORTRAIT_POSITION[client.id] || 'object-[50%_22%] sm:object-top'
+                          }`}
                         />
                       </div>
                       <div className="flex flex-col justify-between p-5 sm:col-span-7">
