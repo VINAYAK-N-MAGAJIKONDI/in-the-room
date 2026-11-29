@@ -3,7 +3,6 @@ import {
   BrainCircuit,
   LogIn,
   LogOut,
-  Mic,
   RotateCcw,
   ShieldCheck,
   Square,
@@ -47,8 +46,31 @@ export function PracticeDesk({
   const [modalTab, setModalTab] = useState<'login' | 'register'>('register');
   const [authError, setAuthError] = useState<string | null>(null);
   const [playingClientId, setPlayingClientId] = useState<string | null>(null);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    let rafId: number | null = null;
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        const y = Math.min(1, Math.max(0, window.scrollY / 520));
+        setScrollProgress(y);
+        rafId = null;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -351,116 +373,144 @@ export function PracticeDesk({
         </div>
       </header>
 
-      {/* Product Hero: Shows the value AND a live glimpse inside the room */}
-      <section className="relative overflow-hidden border-b border-[#57423C]/40 bg-[#0F0E0C] px-4 py-14 text-[#E6E2DE] sm:px-6 sm:py-20">
-        <div className="absolute inset-0">
+      {/* Immersive Room Hero — Environment first, human conversation integrated */}
+      <section className="relative overflow-hidden bg-[#141311] text-[#E6E2DE]">
+        {/* Mobile: Deliberate unobstructed room frame at top */}
+        <div className="relative h-[42vh] min-h-[250px] w-full overflow-hidden lg:hidden">
           <img
             src="/images/hero-room.jpg"
-            alt="Quiet therapy room with two leather armchairs in late afternoon window light"
-            className="h-full w-full object-cover object-center opacity-35"
+            alt="Seated eye-level view across a warm private therapy room toward a sunlit leather armchair"
+            className="h-full w-full object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0F0E0C] via-[#141311]/90 to-[#141311]/75" />
+          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#141311] to-transparent" />
         </div>
 
-        <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-6">
-            <p className="font-mono-editorial mb-3 text-xs uppercase tracking-widest text-[#FFB59F]">
-              Voice AI Practice for Therapists
-            </p>
-            <h1 className="font-serif-editorial text-4xl leading-tight tracking-tight text-[#E6E2DE] sm:text-5xl">
-              Practise real therapy conversations across sessions.
-            </h1>
-            <p className="mt-4 text-base leading-relaxed text-[#DEC0B8]">
-              Have live voice conversations with distinct fictional AI clients, practise navigating
-              different conversational situations, and return across multiple sessions with a client
-              who remembers what you discussed—then review your transcripts afterwards.
-            </p>
+        {/* Desktop: Full-viewport edge-to-edge room with subtle scroll-inward depth */}
+        <div className="relative hidden lg:block lg:min-h-[86vh]">
+          <img
+            src="/images/hero-room.jpg"
+            alt="Seated eye-level view across a warm private therapy room toward a sunlit leather armchair"
+            style={{
+              transform: `scale(${(1 + scrollProgress * 0.06).toFixed(4)})`,
+            }}
+            className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-150 ease-out will-change-transform"
+          />
+          {/* Localized bottom-left scrim so the armchair, table & sunlit window stay bright and clear */}
+          <div className="absolute inset-0 bg-gradient-to-tr from-[#141311]/90 via-[#141311]/35 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#141311]/85 to-transparent" />
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setModalTab('register');
-                  setModalOpen(true);
-                }}
-                className="inline-flex items-center gap-2 rounded-full bg-[#B84A27] px-6 py-3 text-sm font-bold text-[#FFECE7] transition-colors hover:bg-[#973311]"
-              >
-                Create Therapist Account
-                <ArrowRight className="h-4 w-4" />
-              </button>
-              <a
-                href="#clients"
-                className="inline-flex items-center gap-2 rounded-full border border-[#57423C] bg-[#1C1B19]/80 px-5 py-3 text-sm font-bold text-[#E6E2DE] transition-colors hover:border-[#FFB59F]"
-              >
-                <Volume2 className="h-4 w-4 text-[#FFB59F]" />
-                Hear Client Intros
-              </a>
-            </div>
-            {authError && <p className="mt-3 text-xs text-[#FFB4AB]">{authError}</p>}
-          </div>
-
-          {/* Live Product Preview Window */}
-          <div className="lg:col-span-6">
-            <div className="overflow-hidden rounded-lg border border-[#57423C] bg-[#141311]/95 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-[#57423C] bg-[#0F0E0C] px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-[#B84A27]" />
-                  <span className="font-serif-editorial text-sm text-[#E6E2DE]">
-                    Maya · Session 02
-                  </span>
-                </div>
-                <span className="font-mono-editorial text-[11px] text-[#7DD1FA]">
-                  3 MEMORIES LINKED
-                </span>
-              </div>
-
-              <div className="space-y-4 p-5">
-                <div className="flex items-center gap-3.5">
+          {/* Desktop Asymmetrical Composition */}
+          <div
+            style={{ opacity: Math.max(0.25, 1 - scrollProgress * 0.85) }}
+            className="relative z-10 mx-auto flex min-h-[86vh] max-w-6xl flex-col justify-between px-6 py-12"
+          >
+            {/* Subtle human conversation whisper near the second chair */}
+            <div className="mt-8 flex justify-end">
+              <div className="max-w-xs rounded-md border border-[#E6E2DE]/20 bg-[#141311]/70 p-4 backdrop-blur-md">
+                <div className="flex items-center gap-2.5">
                   <img
                     src="/images/maya.jpg"
                     alt="Maya"
-                    className="h-12 w-12 rounded-full border border-[#57423C] object-cover object-top"
+                    className="h-8 w-8 rounded-full border border-[#E6E2DE]/30 object-cover object-top"
                   />
-                  <div>
-                    <p className="font-mono-editorial text-[11px] text-[#FFB59F]">
-                      LIVE VOICE · SESSION 02 · MAYA
-                    </p>
-                    <p className="text-xs text-[#DEC0B8]">
-                      Continuing from your previous conversation
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-3 border-t border-[#57423C]/60 pt-4 text-sm">
-                  <div>
-                    <span className="font-mono-editorial text-[10px] text-[#FFB59F]">
-                      YOU (THERAPIST)
-                    </span>
-                    <p className="mt-0.5 text-[#DEC0B8]">
-                      &ldquo;Last week you mentioned feeling guilty whenever you say no to your
-                      parents. Did anything come up this week?&rdquo;
-                    </p>
-                  </div>
-                  <div className="rounded-r border-l-2 border-[#B84A27] bg-[#1C1B19] p-3">
-                    <span className="font-mono-editorial text-[10px] text-[#A68B83]">
-                      MAYA · RECALLING SESSION 01
-                    </span>
-                    <p className="font-serif-editorial mt-0.5 text-base text-[#E6E2DE]">
-                      &ldquo;Actually yes... I cancelled one evening class on Wednesday, and then
-                      spent the whole night wondering if I was being selfish.&rdquo;
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-[#57423C]/60 pt-3 text-[11px] text-[#A68B83]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Mic className="h-3.5 w-3.5 text-[#FFB59F]" />
-                    Live voice conversation · Multi-session memory
+                  <span className="font-mono-editorial text-[10px] uppercase tracking-wider text-[#FFB59F]">
+                    Illustrative · Session 02 · Continuing
                   </span>
-                  <span className="font-mono-editorial text-[#7DD1FA]">TRANSCRIPT & REVIEW</span>
                 </div>
+                <p className="font-serif-editorial mt-2.5 text-sm leading-snug text-[#F5F0EC]">
+                  &ldquo;I cancelled one evening class on Wednesday, and then spent the night
+                  wondering if I was being selfish.&rdquo;
+                </p>
               </div>
             </div>
+
+            {/* Expressive Editorial Headline & Restrained CTA on lower-left */}
+            <div className="max-w-xl pb-4">
+              <p className="font-mono-editorial mb-3 text-xs uppercase tracking-widest text-[#FFB59F]">
+                In The Room
+              </p>
+              <h1 className="font-serif-editorial text-5xl leading-[1.08] tracking-tight text-[#FDF8F5]">
+                Every conversation begins with being in the room.
+              </h1>
+              <p className="mt-4 text-base leading-relaxed text-[#E6E2DE]/90">
+                Practise real conversations with fictional AI clients. Listen, respond, explore
+                difficult moments and return to the same client across multiple sessions.
+              </p>
+              <div className="mt-7 flex flex-wrap items-center gap-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalTab('register');
+                    setModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#B84A27] px-5 py-2.5 text-sm font-bold text-[#FFECE7] transition-colors hover:bg-[#973311]"
+                >
+                  Start Practising
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <a
+                  href="#clients"
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-[#F5F0EC] underline-offset-4 transition-colors hover:text-[#FFB59F] hover:underline"
+                >
+                  <Volume2 className="h-4 w-4 text-[#FFB59F]" />
+                  Hear client intros
+                </a>
+              </div>
+              {authError && <p className="mt-3 text-xs text-[#FFB4AB]">{authError}</p>}
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile Copy & Illustrative Whisper below the unobstructed room photo */}
+        <div className="px-4 pb-10 pt-2 sm:px-6 lg:hidden">
+          <p className="font-mono-editorial mb-2 text-[11px] uppercase tracking-widest text-[#FFB59F]">
+            In The Room
+          </p>
+          <h1 className="font-serif-editorial text-3xl leading-tight tracking-tight text-[#FDF8F5] sm:text-4xl">
+            Every conversation begins with being in the room.
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-[#DEC0B8]">
+            Practise real conversations with fictional AI clients. Listen, respond, explore
+            difficult moments and return to the same client across multiple sessions.
+          </p>
+
+          <div className="mt-6 flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                setModalTab('register');
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center gap-2 rounded-full bg-[#B84A27] px-5 py-2.5 text-xs font-bold text-[#FFECE7] transition-colors hover:bg-[#973311]"
+            >
+              Start Practising
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+            <a
+              href="#clients"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F5F0EC] hover:text-[#FFB59F]"
+            >
+              <Volume2 className="h-4 w-4 text-[#FFB59F]" />
+              Hear client intros
+            </a>
+          </div>
+          {authError && <p className="mt-3 text-xs text-[#FFB4AB]">{authError}</p>}
+
+          <div className="mt-6 rounded-md border border-[#57423C] bg-[#1C1B19] p-4">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/images/maya.jpg"
+                alt="Maya"
+                className="h-7 w-7 rounded-full border border-[#57423C] object-cover object-top"
+              />
+              <span className="font-mono-editorial text-[10px] uppercase tracking-wider text-[#FFB59F]">
+                Illustrative · Session 02 · Continuing
+              </span>
+            </div>
+            <p className="font-serif-editorial mt-2 text-sm leading-snug text-[#E6E2DE]">
+              &ldquo;I cancelled one evening class on Wednesday, and then spent the night wondering
+              if I was being selfish.&rdquo;
+            </p>
           </div>
         </div>
       </section>
