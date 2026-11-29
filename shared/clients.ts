@@ -28,7 +28,7 @@ export const CLIENTS: Record<string, InternalClientConfig> = {
         "Hi. I left the intake form mostly blank. I wasn't really sure how to put what I'm feeling into words, so I figured we could just talk.",
       webSpeechRate: 0.95,
       webSpeechPitch: 1.0,
-      voiceDescription: 'Warm, understated Indian English voice (Deepgram Meena)',
+      voiceDescription: 'Warm, understated Indian English voice',
     },
     initialGreetingSession1:
       "Hi. Thanks for seeing me—sorry I left most of the intake form blank, I wasn't really sure how to put it into a box.",
@@ -76,7 +76,7 @@ PRIVATE BACKSTORY (reveal ONLY gradually when earned through genuine listening�
         "Hi, I'm Maya. I teach violin in Chennai, and lately I've been feeling like I'm running on empty.",
       webSpeechRate: 0.96,
       webSpeechPitch: 1.0,
-      voiceDescription: 'Calm, empathetic Indian English voice (Deepgram Priya)',
+      voiceDescription: 'Calm, empathetic Indian English voice',
     },
     initialGreetingSession1:
       "Hi, thank you for making time. I feel a bit silly even being here—there's nothing huge going wrong, I'm just... tired in a way sleep isn't fixing.",
@@ -123,7 +123,7 @@ CORE CHARACTER & VOICE:
         "Hey, I'm Kabir. I work in advertising in Mumbai. Lately I've been feeling caught between who I am with my friends and who my family expects me to be.",
       webSpeechRate: 0.98,
       webSpeechPitch: 0.95,
-      voiceDescription: 'Clear, grounded Indian English voice (Deepgram Naveen)',
+      voiceDescription: 'Clear, grounded Indian English voice',
     },
     initialGreetingSession1:
       "Hey, thanks for seeing me. Things at work are actually going well, it's mostly... family stuff that's been sitting heavy lately.",
@@ -170,7 +170,7 @@ CORE CHARACTER & VOICE:
         "Hi, I'm Liam. I came to India from London a few weeks ago hoping to slow down after burning out at work, though the quiet here has been louder than I expected.",
       webSpeechRate: 0.98,
       webSpeechPitch: 0.92,
-      voiceDescription: 'Warm non-Indian English voice (Deepgram Orion)',
+      voiceDescription: 'Warm non-Indian English voice',
     },
     initialGreetingSession1:
       "Hi. Bit strange doing this from a guesthouse in Rishikesh, honestly. I came out here to decompress after leaving my job in London, and I thought I'd feel better by now.",

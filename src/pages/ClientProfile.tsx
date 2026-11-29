@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Clock,
   Lock,
-  Mic,
   Play,
   Square,
   Volume2,
@@ -267,14 +266,6 @@ export function ClientProfile({
                         nextSessionNumber - 1
                       } ${nextSessionNumber - 1 === 1 ? 'session' : 'sessions'}.`}
               </p>
-
-              <div className="mt-5 rounded border border-[#DEC0B8] bg-white p-3.5 text-xs text-[#57423C]">
-                <div className="flex items-center gap-1.5 font-bold text-[#1C1B19]">
-                  <Mic className="h-3.5 w-3.5 text-[#973311]" />
-                  Deepgram Live Voice Agent
-                </div>
-                <p className="mt-1">{client.voice.voiceDescription}</p>
-              </div>
 
               {therapist ? (
                 <button

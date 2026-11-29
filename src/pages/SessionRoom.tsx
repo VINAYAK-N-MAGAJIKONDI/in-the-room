@@ -287,7 +287,7 @@ export function SessionRoom({
               appendUniqueTranscript(speaker, msg.content);
             } else if (msg.type === 'Error') {
               setRoomState('error');
-              setErrorMsg(msg.description || 'Deepgram Voice Agent error.');
+              setErrorMsg(msg.description || 'Live voice session error.');
             }
           } catch {
             // ignore non-JSON text frames
@@ -297,14 +297,14 @@ export function SessionRoom({
         ws.onerror = () => {
           if (!cancelled) {
             setRoomState('error');
-            setErrorMsg('Deepgram Voice Agent WebSocket connection error.');
+            setErrorMsg('Live voice connection error.');
           }
         };
 
         ws.onclose = (ev) => {
           if (!cancelled && ev.code !== 1000) {
             setRoomState('error');
-            setErrorMsg(ev.reason || `Deepgram Voice Agent closed (${ev.code}).`);
+            setErrorMsg(ev.reason || `Live voice connection closed (${ev.code}).`);
           }
         };
       } catch {
