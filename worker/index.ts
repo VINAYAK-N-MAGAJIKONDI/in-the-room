@@ -87,8 +87,25 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
   const [salt] = stored.split(':');
   if (!salt) return false;
   const candidate = await hashPassword(password, salt);
-  return candidate === stored;
+  if (candidate.length !== stored.length) return false;
+  const a = new TextEncoder().encode(candidate);
+  const b = new TextEncoder().encode(stored);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
 }
+
+// Security headers for all API responses
+app.use('/api/*', async (c, next) => {
+  await next();
+  if (c.res.status !== 101) {
+    c.res.headers.set('X-Content-Type-Options', 'nosniff');
+    c.res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    c.res.headers.set('X-Frame-Options', 'DENY');
+  }
+});
 
 // Workspace isolation middleware for all /api/* routes except public/auth endpoints
 app.use('/api/*', async (c, next) => {
@@ -232,9 +249,9 @@ app.post('/api/auth/register', async (c) => {
   const email = body.email?.trim().toLowerCase();
   const password = body.password || '';
 
-  if (!name || !email || password.length < 6) {
+  if (!name || name.length > 120 || !email || email.length > 254 || password.length < 6 || password.length > 128) {
     return c.json(
-      { error: 'Name, valid email, and a password of at least 6 characters are required.' },
+      { error: 'Name, valid email, and a password between 6 and 128 characters are required.' },
       400
     );
   }

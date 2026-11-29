@@ -17,7 +17,6 @@ import type {
   TherapistProfile,
 } from '../../shared/types';
 import { fetchSessionDetail, processSessionMemory } from '../lib/api';
-import { exportSessionPdf } from '../lib/pdfExport';
 
 interface SessionReviewProps {
   client: ClientProfile;
@@ -141,7 +140,10 @@ export function SessionReview({
             )}
             <button
               type="button"
-              onClick={() => exportSessionPdf(detail, client, therapist)}
+              onClick={async () => {
+                const { exportSessionPdf } = await import('../lib/pdfExport');
+                exportSessionPdf(detail, client, therapist);
+              }}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#8B716A] bg-white px-4 py-1.5 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311]"
             >
               <Download className="h-3.5 w-3.5" />

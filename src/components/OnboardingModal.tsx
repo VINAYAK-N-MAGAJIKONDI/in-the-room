@@ -1,5 +1,5 @@
 import { ArrowRight, CheckCircle2, ShieldCheck, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { TherapistProfile } from '../../shared/types';
 import { loginTherapist, registerTherapist } from '../lib/api';
 
@@ -45,6 +45,15 @@ export function OnboardingModal({
     therapist: TherapistProfile;
     workspaceId: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 

@@ -360,7 +360,10 @@ export function SessionRoom({
               isListening={!muted && roomState === 'ready'}
             />
 
-            <p className="font-mono-editorial mt-6 text-xs uppercase tracking-widest text-[#FFB59F]">
+            <p
+              aria-live="polite"
+              className="font-mono-editorial mt-6 text-xs uppercase tracking-widest text-[#FFB59F]"
+            >
               {roomState === 'connecting' && 'CONNECTING VOICE AGENT...'}
               {roomState === 'ready' && `${client.name.toUpperCase()} · LISTENING`}
               {roomState === 'processing' && `${client.name.toUpperCase()} · THINKING...`}
@@ -370,7 +373,10 @@ export function SessionRoom({
             <p className="mt-1.5 text-xs text-[#DEC0B8]">{client.voice.voiceDescription}</p>
 
             {errorMsg && (
-              <div className="mt-4 flex items-center gap-2 rounded border border-[#FFB4AB]/40 bg-[#93000A]/40 px-3 py-2 text-xs text-[#FFB4AB]">
+              <div
+                role="alert"
+                className="mt-4 flex items-center gap-2 rounded border border-[#FFB4AB]/40 bg-[#93000A]/40 px-3 py-2 text-xs text-[#FFB4AB]"
+              >
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>{errorMsg}</span>
               </div>
