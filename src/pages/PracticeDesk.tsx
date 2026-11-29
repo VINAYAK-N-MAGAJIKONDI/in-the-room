@@ -170,10 +170,10 @@ export function PracticeDesk({
       />
       {/* Minimal Editorial Header */}
       <header className="sticky top-0 z-40 border-b border-[#57423C]/30 bg-[#141311]/95 text-[#E6E2DE] backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <div className="flex items-center gap-2.5">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:h-16 sm:px-6">
+          <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[#B84A27]" aria-hidden="true" />
-            <span className="font-serif-editorial text-xl tracking-tight text-[#E6E2DE]">
+            <span className="font-serif-editorial text-lg tracking-tight text-[#E6E2DE] sm:text-xl">
               In The Room
             </span>
           </div>
@@ -190,20 +190,21 @@ export function PracticeDesk({
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onOpenInspector}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#57423C] px-3.5 py-1.5 text-xs font-bold text-[#DEC0B8] transition-colors hover:border-[#FFB59F] hover:text-[#E6E2DE]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#57423C] px-3 py-1.5 text-[11px] font-bold text-[#DEC0B8] transition-colors hover:border-[#FFB59F] hover:text-[#E6E2DE] sm:px-3.5 sm:text-xs"
             >
               <BrainCircuit className="h-3.5 w-3.5" />
-              Memory Inspector
+              <span className="hidden sm:inline">Memory Inspector</span>
+              <span className="sm:hidden">Memory</span>
             </button>
             <a
               href="#clients"
-              className="rounded-full bg-[#B84A27] px-4 py-1.5 text-xs font-bold text-[#FFECE7] transition-colors hover:bg-[#973311]"
+              className="rounded-full bg-[#B84A27] px-3.5 py-1.5 text-[11px] font-bold text-[#FFECE7] transition-colors hover:bg-[#973311] sm:px-4 sm:text-xs"
             >
-              Step into the room
+              Step in
             </a>
           </div>
         </div>

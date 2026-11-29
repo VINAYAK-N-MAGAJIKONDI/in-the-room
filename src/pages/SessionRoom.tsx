@@ -324,17 +324,17 @@ export function SessionRoom({
 
   return (
     <div className="flex min-h-screen flex-col bg-[#141311] text-[#E6E2DE]">
-      <header className="flex h-16 items-center justify-between border-b border-[#57423C] bg-[#0F0E0C] px-6">
-        <div className="flex items-center gap-3">
-          <span className="h-2 w-2 rounded-full bg-[#B84A27]" aria-hidden="true" />
-          <span className="font-serif-editorial text-lg text-[#E6E2DE]">
+      <header className="flex h-14 items-center justify-between border-b border-[#57423C] bg-[#0F0E0C] px-4 sm:h-16 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-[#B84A27]" aria-hidden="true" />
+          <span className="font-serif-editorial truncate text-base text-[#E6E2DE] sm:text-lg">
             {client.name} · Session {String(session.sessionNumber).padStart(2, '0')}
           </span>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 rounded-full border border-[#57423C] bg-[#211F1D] px-3.5 py-1">
-            <span className="h-2 w-2 rounded-full bg-[#B84A27]" aria-hidden="true" />
+        <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-1.5 rounded-full border border-[#57423C] bg-[#211F1D] px-2.5 py-1 sm:gap-2 sm:px-3.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#B84A27] sm:h-2 sm:w-2" aria-hidden="true" />
             <span className="font-mono-editorial text-xs tabular-nums text-[#E6E2DE]">
               {mins}:{secs}
             </span>
@@ -343,7 +343,7 @@ export function SessionRoom({
             type="button"
             disabled={ending}
             onClick={handleEndSession}
-            className="rounded-full bg-[#B84A27] px-5 py-2 text-xs font-bold text-[#FFECE7] transition-colors hover:bg-[#973311] disabled:opacity-60"
+            className="rounded-full bg-[#B84A27] px-3.5 py-1.5 text-xs font-bold text-[#FFECE7] transition-colors hover:bg-[#973311] disabled:opacity-60 sm:px-5 sm:py-2"
           >
             {ending ? 'Saving...' : 'End & review'}
           </button>
@@ -351,7 +351,7 @@ export function SessionRoom({
       </header>
 
       <main className="grid flex-1 grid-cols-1 lg:grid-cols-12">
-        <section className="flex flex-col justify-between gap-8 border-b border-[#57423C] bg-[#0F0E0C] p-8 lg:col-span-5 lg:border-b-0 lg:border-r">
+        <section className="flex flex-col justify-between gap-6 bg-[#0F0E0C] p-5 sm:p-8 lg:col-span-5 lg:border-r lg:border-[#57423C]">
           <div className="flex flex-1 flex-col items-center justify-center rounded border border-[#57423C]/70 bg-[#1C1B19] p-8 text-center">
             <ClientFace
               clientId={client.id}
@@ -410,7 +410,8 @@ export function SessionRoom({
           </div>
         </section>
 
-        <section className="flex flex-col justify-between gap-6 bg-[#141311] p-8 lg:col-span-7">
+        {/* Live Transcript: desktop only; on mobile, transcription runs silently in the background */}
+        <section className="hidden flex-col justify-between gap-6 bg-[#141311] p-8 lg:col-span-7 lg:flex">
           <div className="flex items-center justify-between border-b border-[#57423C] pb-4">
             <span className="border-b-2 border-[#B84A27] pb-2 text-xs font-bold text-[#E6E2DE]">
               Live Transcript ({messages.length} turns)

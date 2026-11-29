@@ -104,7 +104,7 @@ export function ClientProfile({
           <div className="space-y-6 lg:col-span-8">
             <section className="rounded-md border border-[#DEC0B8] bg-white p-8">
               <div className="grid gap-6 border-b border-[#DEC0B8] pb-6 sm:grid-cols-12 sm:items-start">
-                <div className="sm:col-span-4">
+                <div className="mx-auto w-44 sm:col-span-4 sm:w-full">
                   <img
                     src={client.imageUrl}
                     alt={`${client.name} portrait`}
@@ -199,7 +199,10 @@ export function ClientProfile({
                 ) : (
                   <div className="mt-4 divide-y divide-[#DEC0B8] border-b border-t border-[#DEC0B8]">
                     {sessions.map((s) => (
-                      <div key={s.id} className="flex items-center justify-between py-4">
+                      <div
+                        key={s.id}
+                        className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+                      >
                         <div>
                           <div className="flex items-center gap-3">
                             <span className="font-mono-editorial text-xs font-medium text-[#973311]">

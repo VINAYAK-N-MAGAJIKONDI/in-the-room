@@ -90,7 +90,7 @@ export function OnboardingModal({
       aria-modal="true"
       aria-labelledby="onboarding-title"
     >
-      <div className="relative w-full max-w-lg rounded-md border border-[#DEC0B8] bg-[#FDF8F5] p-7 text-[#1C1B19] shadow-xl">
+      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-md border border-[#DEC0B8] bg-[#FDF8F5] p-5 text-[#1C1B19] shadow-xl sm:p-7">
         <button
           type="button"
           onClick={onClose}
@@ -275,7 +275,7 @@ export function OnboardingModal({
               <label className="mb-2 block text-xs font-bold text-[#57423C]">
                 Training Stage
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {TRAINING_STAGES.map((stage) => (
                   <button
                     key={stage}
@@ -297,7 +297,7 @@ export function OnboardingModal({
               <label className="mb-2 block text-xs font-bold text-[#57423C]">
                 Primary Practice Focus
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {FOCUS_AREAS.map((area) => (
                   <button
                     key={area}
