@@ -1,0 +1,474 @@
+import { AlertTriangle, Link2, Mic, MicOff } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type {
+  ClientProfile,
+  LatencySample,
+  PublicAppConfig,
+  SessionRecord,
+  TranscriptMessage,
+} from '../../shared/types';
+import { ClientFace } from '../components/ClientFace';
+import { appendTranscriptMessage, endSession, processSessionMemory } from '../lib/api';
+import { summarizeLatency } from '../lib/latency';
+import { getWorkspaceId } from '../lib/workspace';
+
+interface SessionRoomProps {
+  client: ClientProfile;
+  session: SessionRecord;
+  systemPrompt: string;
+  firstMessage: string;
+  loadedMemoryCount: number;
+  config: PublicAppConfig | null;
+  onSessionEnded: (sessionId: string) => void;
+}
+
+type RoomState = 'connecting' | 'ready' | 'processing' | 'client_speaking' | 'error';
+
+export function SessionRoom({
+  client,
+  session,
+  loadedMemoryCount,
+  onSessionEnded,
+}: SessionRoomProps) {
+  const [roomState, setRoomState] = useState<RoomState>('connecting');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const [messages, setMessages] = useState<TranscriptMessage[]>([]);
+  const [latencySamples, setLatencySamples] = useState<LatencySample[]>([]);
+
+  const messagesRef = useRef<TranscriptMessage[]>([]);
+  const mutedRef = useRef(false);
+  const dgWsRef = useRef<WebSocket | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const nextPlayTimeRef = useRef<number>(0);
+  const activeSourcesRef = useRef<AudioBufferSourceNode[]>([]);
+  const speechEndTimestampRef = useRef<number | null>(null);
+  const transcriptEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') {
+        e.preventDefault();
+        toggleMute();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  function appendUniqueTranscript(speaker: 'therapist' | 'client', text: string) {
+    const incoming = text.trim();
+    if (!incoming) return;
+    const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const incomingNorm = normalize(incoming);
+    const recentSameSpeaker = messagesRef.current
+      .slice(-3)
+      .some((prev) => prev.speaker === speaker && normalize(prev.content) === incomingNorm);
+
+    if (recentSameSpeaker) return;
+
+    const turnIndex = messagesRef.current.length;
+    const newMsg: TranscriptMessage = {
+      id: crypto.randomUUID(),
+      sessionId: session.id,
+      speaker,
+      content: incoming,
+      turnIndex,
+      createdAt: new Date().toISOString(),
+    };
+    messagesRef.current = [...messagesRef.current, newMsg];
+    setMessages(messagesRef.current);
+    void appendTranscriptMessage(session.id, speaker, incoming, turnIndex);
+  }
+
+  // Deepgram Live Voice Agent WebSocket Pipeline (all clients)
+  useEffect(() => {
+    let cancelled = false;
+    let processor: ScriptProcessorNode | null = null;
+    let keepAliveTimer: number | null = null;
+
+    function stopAgentPlayback() {
+      for (const src of activeSourcesRef.current) {
+        try {
+          src.stop();
+        } catch {
+          // ignore
+        }
+      }
+      activeSourcesRef.current = [];
+      if (audioCtxRef.current) {
+        nextPlayTimeRef.current = audioCtxRef.current.currentTime;
+      }
+    }
+
+    function schedulePcmPlayback(arrayBuffer: ArrayBuffer) {
+      const ctx = audioCtxRef.current;
+      if (!ctx) return;
+
+      const int16 = new Int16Array(arrayBuffer);
+      if (int16.length === 0) return;
+
+      const float32 = new Float32Array(int16.length);
+      for (let i = 0; i < int16.length; i++) {
+        float32[i] = int16[i] / 32768;
+      }
+
+      const audioBuffer = ctx.createBuffer(1, float32.length, 24000);
+      audioBuffer.copyToChannel(float32, 0);
+
+      const source = ctx.createBufferSource();
+      source.buffer = audioBuffer;
+      source.connect(ctx.destination);
+
+      const now = ctx.currentTime;
+      const startAt = Math.max(now, nextPlayTimeRef.current);
+      source.start(startAt);
+      nextPlayTimeRef.current = startAt + audioBuffer.duration;
+
+      activeSourcesRef.current.push(source);
+      source.onended = () => {
+        activeSourcesRef.current = activeSourcesRef.current.filter((s) => s !== source);
+      };
+    }
+
+    async function connectDeepgramAgent() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            sampleRate: 24000,
+          },
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        micStreamRef.current = stream;
+
+        const ctx = new AudioContext({ sampleRate: 24000 });
+        audioCtxRef.current = ctx;
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
+
+        const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${wsProto}//${window.location.host}/api/sessions/${encodeURIComponent(
+          session.id
+        )}/deepgram-agent?workspaceId=${encodeURIComponent(getWorkspaceId())}`;
+
+        const ws = new WebSocket(wsUrl);
+        ws.binaryType = 'arraybuffer';
+        dgWsRef.current = ws;
+
+        ws.onopen = () => {
+          if (cancelled) return;
+          setRoomState('ready');
+          setErrorMsg(null);
+
+          const source = ctx.createMediaStreamSource(stream);
+          processor = ctx.createScriptProcessor(4096, 1, 1);
+          processor.onaudioprocess = (e) => {
+            if (mutedRef.current || ws.readyState !== WebSocket.OPEN) return;
+            const input = e.inputBuffer.getChannelData(0);
+            const pcm = new Int16Array(input.length);
+            for (let i = 0; i < input.length; i++) {
+              const s = Math.max(-1, Math.min(1, input[i]));
+              pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+            }
+            ws.send(pcm.buffer);
+          };
+          source.connect(processor);
+          const silentGain = ctx.createGain();
+          silentGain.gain.value = 0;
+          processor.connect(silentGain);
+          silentGain.connect(ctx.destination);
+
+          keepAliveTimer = window.setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'KeepAlive' }));
+            }
+          }, 5000);
+        };
+
+        ws.onmessage = (event) => {
+          if (cancelled) return;
+          if (event.data instanceof ArrayBuffer) {
+            setRoomState('client_speaking');
+            if (speechEndTimestampRef.current) {
+              const v2v = Math.round(performance.now() - speechEndTimestampRef.current);
+              speechEndTimestampRef.current = null;
+              setLatencySamples((prev) => [
+                ...prev,
+                { turnIndex: prev.length + 1, voiceToVoiceMs: v2v, source: 'server' },
+              ]);
+            }
+            schedulePcmPlayback(event.data);
+            return;
+          }
+
+          try {
+            const msg = JSON.parse(String(event.data)) as {
+              type?: string;
+              role?: string;
+              content?: string;
+              description?: string;
+            };
+            if (msg.type === 'UserStartedSpeaking') {
+              stopAgentPlayback();
+              setRoomState('ready');
+            } else if (msg.type === 'AgentThinking') {
+              speechEndTimestampRef.current = performance.now();
+              setRoomState('processing');
+            } else if (msg.type === 'AgentStartedSpeaking') {
+              setRoomState('client_speaking');
+            } else if (msg.type === 'AgentAudioDone') {
+              const remainingMs = audioCtxRef.current
+                ? Math.max(0, (nextPlayTimeRef.current - audioCtxRef.current.currentTime) * 1000)
+                : 0;
+              window.setTimeout(() => {
+                if (!cancelled) setRoomState('ready');
+              }, remainingMs);
+            } else if (msg.type === 'ConversationText' && msg.content) {
+              const speaker = msg.role === 'user' ? 'therapist' : 'client';
+              appendUniqueTranscript(speaker, msg.content);
+            } else if (msg.type === 'Error') {
+              setRoomState('error');
+              setErrorMsg(msg.description || 'Deepgram Voice Agent error.');
+            }
+          } catch {
+            // ignore non-JSON text frames
+          }
+        };
+
+        ws.onerror = () => {
+          if (!cancelled) {
+            setRoomState('error');
+            setErrorMsg('Deepgram Voice Agent WebSocket connection error.');
+          }
+        };
+
+        ws.onclose = (ev) => {
+          if (!cancelled && ev.code !== 1000) {
+            setRoomState('error');
+            setErrorMsg(ev.reason || `Deepgram Voice Agent closed (${ev.code}).`);
+          }
+        };
+      } catch {
+        if (!cancelled) {
+          setRoomState('error');
+          setErrorMsg('Microphone permission denied or unavailable.');
+        }
+      }
+    }
+
+    void connectDeepgramAgent();
+
+    return () => {
+      cancelled = true;
+      if (keepAliveTimer !== null) window.clearInterval(keepAliveTimer);
+      processor?.disconnect();
+      stopAgentPlayback();
+      dgWsRef.current?.close(1000, 'Session ended');
+      micStreamRef.current?.getTracks().forEach((t) => t.stop());
+      void audioCtxRef.current?.close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.id]);
+
+  function toggleMute() {
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setMuted(next);
+    if (micStreamRef.current) {
+      micStreamRef.current.getAudioTracks().forEach((t) => {
+        t.enabled = !next;
+      });
+    }
+  }
+
+  async function handleEndSession() {
+    if (ending) return;
+    setEnding(true);
+    try {
+      dgWsRef.current?.close(1000, 'Session ended');
+      micStreamRef.current?.getTracks().forEach((t) => t.stop());
+      const summary = summarizeLatency(latencySamples);
+      await endSession(session.id, elapsedSec, summary);
+      void processSessionMemory(session.id).catch(() => {});
+      onSessionEnded(session.id);
+    } catch (err) {
+      setEnding(false);
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to end session cleanly.');
+    }
+  }
+
+  const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+  const secs = String(elapsedSec % 60).padStart(2, '0');
+  const latencySummary = summarizeLatency(latencySamples);
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#141311] text-[#E6E2DE]">
+      <header className="flex h-16 items-center justify-between border-b border-[#57423C] bg-[#0F0E0C] px-6">
+        <div className="flex items-center gap-3">
+          <span className="h-2 w-2 rounded-full bg-[#B84A27]" aria-hidden="true" />
+          <span className="font-serif-editorial text-lg text-[#E6E2DE]">
+            {client.name} · Session {String(session.sessionNumber).padStart(2, '0')}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 rounded-full border border-[#57423C] bg-[#211F1D] px-3.5 py-1">
+            <span className="h-2 w-2 rounded-full bg-[#B84A27]" aria-hidden="true" />
+            <span className="font-mono-editorial text-xs tabular-nums text-[#E6E2DE]">
+              {mins}:{secs}
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={ending}
+            onClick={handleEndSession}
+            className="rounded-full bg-[#B84A27] px-5 py-2 text-xs font-bold text-[#FFECE7] transition-colors hover:bg-[#973311] disabled:opacity-60"
+          >
+            {ending ? 'Saving...' : 'End & review'}
+          </button>
+        </div>
+      </header>
+
+      <main className="grid flex-1 grid-cols-1 lg:grid-cols-12">
+        <section className="flex flex-col justify-between gap-8 border-b border-[#57423C] bg-[#0F0E0C] p-8 lg:col-span-5 lg:border-b-0 lg:border-r">
+          <div className="flex flex-1 flex-col items-center justify-center rounded border border-[#57423C]/70 bg-[#1C1B19] p-8 text-center">
+            <ClientFace
+              clientId={client.id}
+              clientName={client.name}
+              isSpeaking={roomState === 'client_speaking'}
+              isListening={!muted && roomState === 'ready'}
+            />
+
+            <p className="font-mono-editorial mt-6 text-xs uppercase tracking-widest text-[#FFB59F]">
+              {roomState === 'connecting' && 'CONNECTING VOICE AGENT...'}
+              {roomState === 'ready' && `${client.name.toUpperCase()} · LISTENING`}
+              {roomState === 'processing' && `${client.name.toUpperCase()} · THINKING...`}
+              {roomState === 'client_speaking' && `${client.name.toUpperCase()} · SPEAKING`}
+              {roomState === 'error' && 'CONNECTION ISSUE'}
+            </p>
+            <p className="mt-1.5 text-xs text-[#DEC0B8]">{client.voice.voiceDescription}</p>
+
+            {errorMsg && (
+              <div className="mt-4 flex items-center gap-2 rounded border border-[#FFB4AB]/40 bg-[#93000A]/40 px-3 py-2 text-xs text-[#FFB4AB]">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {latencySummary && (
+              <div className="font-mono-editorial mt-5 flex flex-wrap justify-center gap-3 text-[11px] text-[#A68B83]">
+                <span>TURNS: {latencySummary.sampleCount}</span>
+                {latencySummary.avgVoiceToVoiceMs !== null && (
+                  <span>AVG V2V: {latencySummary.avgVoiceToVoiceMs}ms</span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between rounded-md border border-[#57423C] bg-[#211F1D] px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={toggleMute}
+                aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
+                className={`flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
+                  muted
+                    ? 'border-[#FFB4AB] bg-[#93000A]/50 text-[#FFB4AB]'
+                    : 'border-[#57423C] bg-[#2B2A28] text-[#E6E2DE] hover:border-[#FFB59F]'
+                }`}
+              >
+                {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+              </button>
+              <span className="text-xs text-[#DEC0B8]">
+                {muted ? 'Microphone muted' : 'Live microphone active'}
+              </span>
+            </div>
+            <span className="font-mono-editorial text-[11px] text-[#A68B83]">
+              DEEPGRAM AGENT · SPACE TO MUTE
+            </span>
+          </div>
+        </section>
+
+        <section className="flex flex-col justify-between gap-6 bg-[#141311] p-8 lg:col-span-7">
+          <div className="flex items-center justify-between border-b border-[#57423C] pb-4">
+            <span className="border-b-2 border-[#B84A27] pb-2 text-xs font-bold text-[#E6E2DE]">
+              Live Transcript ({messages.length} turns)
+            </span>
+            <span className="font-mono-editorial text-xs text-[#7DD1FA]">
+              {loadedMemoryCount > 0 ? `${loadedMemoryCount} MEMORIES LINKED` : 'SESSION 01 INTAKE'}
+            </span>
+          </div>
+
+          <div className="flex-1 space-y-6 overflow-y-auto pr-2" style={{ maxHeight: '520px' }}>
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={
+                  msg.speaker === 'client'
+                    ? 'rounded-r-md border-l-2 border-[#B84A27] bg-[#1C1B19] p-4'
+                    : 'px-1'
+                }
+              >
+                <div className="font-mono-editorial mb-1.5 flex items-center justify-between text-[11px]">
+                  <span
+                    className={
+                      msg.speaker === 'therapist' ? 'text-[#FFB59F]' : 'text-[#A68B83]'
+                    }
+                  >
+                    {msg.speaker === 'therapist'
+                      ? 'YOU (THERAPIST)'
+                      : client.name.toUpperCase()}
+                  </span>
+                  <span className="text-[#A68B83]">TURN {msg.turnIndex + 1}</span>
+                </div>
+                <p
+                  className={
+                    msg.speaker === 'client'
+                      ? 'font-serif-editorial text-lg leading-relaxed text-[#E6E2DE]'
+                      : 'text-base leading-relaxed text-[#DEC0B8]'
+                  }
+                >
+                  {msg.content}
+                </p>
+              </div>
+            ))}
+            <div ref={transcriptEndRef} />
+          </div>
+
+          <div className="flex items-center justify-between rounded-md border border-[#57423C] bg-[#211F1D] px-4 py-3 text-xs text-[#DEC0B8]">
+            <div className="flex items-center gap-2">
+              <Link2 className="h-4 w-4 text-[#7DD1FA]" />
+              <span>
+                {loadedMemoryCount > 0
+                  ? `Carrying ${loadedMemoryCount} memory threads from earlier sessions`
+                  : 'First meeting — transcript is recorded for future continuity'}
+              </span>
+            </div>
+            <span className="font-mono-editorial text-[11px] text-[#A68B83]">AUTO-SAVED</span>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,404 @@
+import {
+  AlertCircle,
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Download,
+  Loader2,
+  Play,
+  RefreshCw,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type {
+  ClientProfile,
+  SessionDetail,
+  SessionRecord,
+  TherapistProfile,
+} from '../../shared/types';
+import { fetchSessionDetail, processSessionMemory } from '../lib/api';
+import { exportSessionPdf } from '../lib/pdfExport';
+
+interface SessionReviewProps {
+  client: ClientProfile;
+  therapist: TherapistProfile | null;
+  sessionId: string;
+  allSessions: SessionRecord[];
+  onBackToClient: () => void;
+  onSelectSession: (sessionId: string) => void;
+  onStartNextSession: () => void;
+}
+
+export function SessionReview({
+  client,
+  therapist,
+  sessionId,
+  allSessions,
+  onBackToClient,
+  onSelectSession,
+  onStartNextSession,
+}: SessionReviewProps) {
+  const [detail, setDetail] = useState<SessionDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadDetail() {
+    try {
+      const res = await fetchSessionDetail(sessionId);
+      setDetail(res.session);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load session.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    setLoading(true);
+    void loadDetail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!detail || (detail.memoryStatus !== 'pending' && detail.memoryStatus !== 'processing')) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      void loadDetail();
+    }, 1500);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail?.memoryStatus, sessionId]);
+
+  async function handleRetryMemory() {
+    setRetrying(true);
+    try {
+      await processSessionMemory(sessionId);
+    } catch {
+      // status updates via loadDetail
+    } finally {
+      await loadDetail();
+      setRetrying(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-5xl px-6 py-12 text-sm text-[#57423C]">
+        Loading session review...
+      </div>
+    );
+  }
+
+  if (error || !detail) {
+    return (
+      <div className="mx-auto max-w-5xl px-6 py-12">
+        <button
+          type="button"
+          onClick={onBackToClient}
+          className="mb-6 inline-flex items-center gap-1.5 text-sm font-bold text-[#57423C]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to {client.name}
+        </button>
+        <div className="rounded-md border border-[#BA1A1A]/40 bg-white p-6 text-sm text-[#BA1A1A]">
+          {error || 'Session not found.'}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FDF8F5] text-[#1C1B19]">
+      <header className="border-b border-[#DEC0B8] bg-[#F8F3EF] px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={onBackToClient}
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-[#57423C] transition-colors hover:text-[#973311]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to {client.name}
+          </button>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {allSessions.length > 1 && (
+              <select
+                aria-label="Switch session"
+                value={sessionId}
+                onChange={(e) => onSelectSession(e.target.value)}
+                className="rounded-full border border-[#DEC0B8] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1C1B19]"
+              >
+                {allSessions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    Session {String(s.sessionNumber).padStart(2, '0')} (
+                    {new Date(s.startedAt).toLocaleDateString()})
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              onClick={() => exportSessionPdf(detail, client, therapist)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#8B716A] bg-white px-4 py-1.5 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export PDF
+            </button>
+            <button
+              type="button"
+              onClick={onStartNextSession}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#973311] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#B84A27]"
+            >
+              <Play className="h-3.5 w-3.5" />
+              Next Session
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-6 py-10">
+        <header className="mb-8 border-b border-[#DEC0B8] pb-6">
+          <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
+            Session Review
+          </p>
+          <h1 className="mt-1 font-serif-editorial text-4xl text-[#1C1B19]">
+            {client.name} — Session {String(detail.sessionNumber).padStart(2, '0')}
+          </h1>
+          <div className="font-mono-editorial mt-3 flex flex-wrap items-center gap-4 text-xs text-[#57423C]">
+            <span className="inline-flex items-center gap-1.5">
+              <Calendar className="h-3.5 w-3.5" />
+              {new Date(detail.startedAt).toLocaleString()}
+            </span>
+            {detail.durationSeconds !== null && (
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                {Math.floor(detail.durationSeconds / 60)}m {detail.durationSeconds % 60}s
+              </span>
+            )}
+            {therapist && <span>THERAPIST: {therapist.name.toUpperCase()}</span>}
+          </div>
+        </header>
+
+        {/* Gemini Practice Scorecard */}
+        {detail.scorecard && (
+          <section className="mb-10 rounded-md border border-[#DEC0B8] bg-white p-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#DEC0B8] pb-4">
+              <div>
+                <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
+                  Gemini Session Analysis
+                </p>
+                <h2 className="mt-0.5 font-serif-editorial text-2xl text-[#1C1B19]">
+                  Practice Reflection & Scorecard
+                </h2>
+              </div>
+              <span className="font-mono-editorial text-[11px] text-[#57423C]">
+                FORMATIVE FEEDBACK · NOT A CLINICAL EVALUATION
+              </span>
+            </div>
+
+            <p className="mt-5 text-sm leading-relaxed text-[#1C1B19]">
+              {detail.scorecard.overallImpression}
+            </p>
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              {detail.scorecard.dimensions.map((dim) => (
+                <div
+                  key={dim.name}
+                  className="rounded border border-[#DEC0B8] bg-[#FDF8F5] p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#1C1B19]">{dim.name}</span>
+                    <span className="font-mono-editorial rounded-sm bg-[#FCDCD3] px-2 py-0.5 text-xs font-medium text-[#973311]">
+                      {dim.score} / 5
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-[#57423C]">{dim.observation}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 grid gap-6 border-t border-[#DEC0B8] pt-5 sm:grid-cols-2">
+              <div>
+                <h3 className="font-mono-editorial text-xs uppercase tracking-wider text-[#005C7A]">
+                  Observed Strengths
+                </h3>
+                <ul className="mt-2 space-y-1.5 text-xs text-[#1C1B19]">
+                  {detail.scorecard.strengths.map((s) => (
+                    <li key={s}>• {s}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h3 className="font-mono-editorial text-xs uppercase tracking-wider text-[#973311]">
+                  Areas to Experiment With
+                </h3>
+                <ul className="mt-2 space-y-1.5 text-xs text-[#1C1B19]">
+                  {detail.scorecard.growthAreas.map((g) => (
+                    <li key={g}>• {g}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {detail.scorecard.nextSessionFocus && (
+              <div className="mt-5 rounded border border-[#DEC0B8] bg-[#F8F3EF] p-4 text-xs text-[#1C1B19]">
+                <strong className="font-bold text-[#973311]">Next Session Focus: </strong>
+                {detail.scorecard.nextSessionFocus}
+              </div>
+            )}
+          </section>
+        )}
+
+        <div className="grid gap-8 lg:grid-cols-12">
+          {/* Transcript */}
+          <section className="space-y-4 lg:col-span-8">
+            <h2 className="font-serif-editorial text-2xl text-[#1C1B19]">
+              Conversation Transcript
+            </h2>
+            <div className="space-y-4 rounded-md border border-[#DEC0B8] bg-white p-6">
+              {detail.transcript.length === 0 ? (
+                <p className="text-sm text-[#57423C]">No messages recorded in this session.</p>
+              ) : (
+                detail.transcript.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`border-b border-[#DEC0B8]/60 pb-4 last:border-b-0 last:pb-0 ${
+                      m.speaker === 'client' ? 'border-l-2 border-l-[#B84A27] pl-4' : ''
+                    }`}
+                  >
+                    <div className="font-mono-editorial mb-1 flex items-center justify-between text-[11px]">
+                      <span
+                        className={m.speaker === 'therapist' ? 'text-[#973311]' : 'text-[#57423C]'}
+                      >
+                        {m.speaker === 'therapist' ? 'THERAPIST' : client.name.toUpperCase()}
+                      </span>
+                      <span className="text-[#8B716A]">TURN {m.turnIndex + 1}</span>
+                    </div>
+                    <p className="text-sm leading-relaxed text-[#1C1B19]">{m.content}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+
+          {/* Summary & Memory Updates */}
+          <aside className="space-y-6 lg:col-span-4">
+            <div className="rounded-md border border-[#DEC0B8] bg-white p-6">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif-editorial text-xl text-[#1C1B19]">Summary & Memory</h2>
+                {detail.memoryStatus === 'completed' && (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-[#005C7A]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Saved
+                  </span>
+                )}
+                {(detail.memoryStatus === 'pending' || detail.memoryStatus === 'processing') && (
+                  <span className="inline-flex items-center gap-1 text-xs text-[#57423C]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Analysing...
+                  </span>
+                )}
+                {detail.memoryStatus === 'failed' && (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-[#BA1A1A]">
+                    <AlertCircle className="h-3.5 w-3.5" />
+                    Failed
+                  </span>
+                )}
+              </div>
+
+              {detail.memoryStatus === 'failed' && (
+                <div className="mt-3 space-y-2 rounded border border-[#BA1A1A]/40 bg-[#FFDAD6]/40 p-3 text-xs text-[#93000A]">
+                  <p>{detail.memoryError || 'Session analysis failed.'}</p>
+                  <button
+                    type="button"
+                    disabled={retrying}
+                    onClick={handleRetryMemory}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#BA1A1A] px-3.5 py-1.5 font-bold text-white"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    {retrying ? 'Retrying...' : 'Retry Analysis'}
+                  </button>
+                </div>
+              )}
+
+              {detail.summary && (
+                <div className="mt-4 space-y-4 text-xs">
+                  <div>
+                    <h3 className="font-mono-editorial uppercase tracking-wider text-[#57423C]">
+                      Summary
+                    </h3>
+                    <p className="mt-1.5 leading-relaxed text-[#1C1B19]">
+                      {detail.summary.summaryText}
+                    </p>
+                  </div>
+
+                  {detail.summary.topics.length > 0 && (
+                    <div>
+                      <h3 className="font-mono-editorial uppercase tracking-wider text-[#57423C]">
+                        Topics Discussed
+                      </h3>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {detail.summary.topics.map((t) => (
+                          <span
+                            key={t}
+                            className="rounded-sm border border-[#DEC0B8] bg-[#F2EDE9] px-2 py-0.5 text-[#1C1B19]"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {detail.summary.unresolved.length > 0 && (
+                    <div>
+                      <h3 className="font-mono-editorial uppercase tracking-wider text-[#57423C]">
+                        Unresolved Threads
+                      </h3>
+                      <ul className="mt-1.5 space-y-1 text-[#1C1B19]">
+                        {detail.summary.unresolved.map((u) => (
+                          <li key={u}>• {u}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-md border border-[#DEC0B8] bg-white p-6">
+              <h2 className="font-serif-editorial text-xl text-[#1C1B19]">
+                Extracted Memories ({detail.extractedMemories.length})
+              </h2>
+              {detail.extractedMemories.length === 0 ? (
+                <p className="mt-2 text-xs text-[#57423C]">No structured memories recorded yet.</p>
+              ) : (
+                <ul className="mt-3 space-y-2.5">
+                  {detail.extractedMemories.map((m) => (
+                    <li
+                      key={m.id}
+                      className="rounded border border-[#DEC0B8] bg-[#FDF8F5] p-3 text-xs"
+                    >
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <span className="font-mono-editorial font-medium text-[#973311]">
+                          {m.memoryType.replace(/_/g, ' ')}
+                        </span>
+                        <span className="rounded-sm border border-[#DEC0B8] bg-white px-1.5 py-0.5 text-[10px] text-[#57423C]">
+                          {m.confidence}
+                        </span>
+                      </div>
+                      <p className="leading-relaxed text-[#1C1B19]">{m.content}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  );
+}

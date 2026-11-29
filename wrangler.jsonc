@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "in-the-room",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "in-the-room-db",
+      "database_id": "40535b03-3006-4395-8f6a-974ccea17d9f",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "VAPI_VOICE_MEGHNA": "Naina",
+    "VAPI_VOICE_AANYA": "Savannah"
+  }
+}

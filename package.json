@@ -1,0 +1,38 @@
+{
+  "name": "in-the-room",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:worker": "npx wrangler dev",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && vite build",
+    "test": "vitest run",
+    "db:migrate:local": "npx wrangler d1 migrations apply in-the-room-db --local",
+    "db:migrate:remote": "npx wrangler d1 migrations apply in-the-room-db --remote",
+    "deploy": "npm run build && npx wrangler deploy"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@vapi-ai/web": "^2.7.1",
+    "hono": "^4.13.23",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^1.83.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.86.0"
+  }
+}
