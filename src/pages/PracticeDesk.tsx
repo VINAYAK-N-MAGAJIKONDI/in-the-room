@@ -782,24 +782,6 @@ export function PracticeDesk({
           </div>
         </section>
 
-        {/* Honest Product Scope & Boundaries */}
-        <section className="mb-12 rounded-md border border-[#DEC0B8] bg-[#F8F3EF] p-6 text-xs leading-relaxed text-[#57423C]">
-          <p className="font-mono-editorial text-[11px] uppercase tracking-widest text-[#973311]">
-            What Is Implemented Today vs. Future Scope
-          </p>
-          <p className="mt-2">
-            <strong className="text-[#1C1B19]">Available now:</strong> Therapist account sign-up
-            and login, training-stage &amp; focus notes, pre-recorded client voice intros, live
-            voice conversations with Maya, Kabir, Liam, and Anonymous, persistent multi-session
-            memory, full transcripts, session summaries, formative reflection scorecards (not a
-            validated measure of clinical competence), and PDF export.
-          </p>
-          <p className="mt-1.5">
-            <strong className="text-[#1C1B19]">Planned beyond this MVP:</strong> Dedicated
-            supervisor accounts, shared cohort review dashboards, and institutional administration.
-          </p>
-        </section>
-
         <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-[#DEC0B8] pt-6 text-xs text-[#57423C]">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[#973311]" />
