@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="en">
+<!-- Made with the Bang Motion skill v1.19.0 by Bang Tutorial (https://youtube.com/bangtutorial) - MIT - https://github.com/bangtutorial/bang-motion -->
+<head>
+<meta charset="utf-8">
+<title>In The Room — 62s Product Ecosystem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Lato:wght@300;400;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<style>
+:root{
+  --bg-canvas:#FDF8F5;
+  --bg-surface:#FFFFFF;
+  --bg-low:#F8F3EF;
+  --bg-container:#F2EDE9;
+  --ink:#1C1B19;
+  --ink-soft:#57423C;
+  --border:#DEC0B8;
+  --accent:#973311;
+  --accent-lit:#B84A27;
+  --accent-peach:#FFB59F;
+  --teal:#005C7A;
+  --teal-lit:#7DD1FA;
+  --room:#141311;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{
+  width:100%;height:100%;background:#0C0B0A;overflow:hidden;
+  font-family:"Lato",-apple-system,BlinkMacSystemFont,sans-serif;
+  color:var(--ink);
+}
+#filters{position:fixed;width:0;height:0;opacity:0;pointer-events:none}
+
+#stage{
+  position:fixed;left:50%;top:50%;width:1920px;height:1080px;
+  transform:translate(-50%,-50%) scale(1);overflow:hidden;background:var(--bg-canvas);
+}
+#world{position:absolute;inset:0;will-change:transform;transform-origin:50% 50%}
+
+/* Layered World Backgrounds */
+.bg-layer{position:absolute;inset:-90px;pointer-events:none}
+#bg-cream{
+  background:radial-gradient(75% 65% at 22% 18%,#FFFDFB 0%,var(--bg-canvas) 55%,#F3EAE3 100%);
+  opacity:1;visibility:visible;
+}
+.blob{position:absolute;border-radius:50%;filter:blur(74px);will-change:transform}
+.blob-1{left:-120px;top:-160px;width:980px;height:980px;background:radial-gradient(circle,rgba(222,192,184,.58),transparent 68%)}
+.blob-2{right:-140px;bottom:-220px;width:1080px;height:1080px;background:radial-gradient(circle,rgba(184,74,39,.18),transparent 68%)}
+.blob-3{left:640px;top:380px;width:760px;height:760px;background:radial-gradient(circle,rgba(0,92,122,.08),transparent 68%)}
+
+#bg-terracotta{
+  background:radial-gradient(65% 55% at 75% 30%,rgba(255,181,159,.22),transparent 65%),
+             linear-gradient(155deg,#6E2108 0%,#973311 48%,#B84A27 100%);
+  opacity:0;visibility:hidden;
+}
+#bg-room{
+  background:radial-gradient(60% 45% at 50% 102%,rgba(184,74,39,.28),transparent 68%),
+             linear-gradient(180deg,#100F0D 0%,#141311 60%,#1B1714 100%);
+  opacity:0;visibility:hidden;
+}
+#room-photo{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  opacity:.14;filter:saturate(.85) contrast(1.08);
+}
+
+#grain{
+  position:absolute;inset:-60px;pointer-events:none;z-index:42;
+  opacity:.06;mix-blend-mode:multiply;
+  background-image:radial-gradient(rgba(28,27,25,.85) 1px,transparent 0);
+  background-size:6px 6px;
+}
+.vignette{
+  position:absolute;inset:0;pointer-events:none;z-index:43;opacity:.22;
+  background:radial-gradient(ellipse 82% 76% at 50% 50%,transparent 52%,rgba(20,19,17,.65) 100%);
+}
+
+/* Typography & Shared Helpers */
+.font-serif{font-family:"Gelasio",Georgia,serif}
+.font-mono{font-family:"Red Hat Mono",ui-monospace,monospace}
+.wd{display:inline-block;white-space:nowrap}
+.ch{display:inline-block;will-change:transform,opacity,filter;opacity:0}
+.word-blur{display:inline-block;opacity:0;will-change:transform,opacity,filter}
+.claim-big{
+  font-family:"Gelasio",Georgia,serif;font-size:88px;font-weight:500;
+  line-height:1.12;letter-spacing:-.02em;color:var(--ink);
+}
+.claim-big em{font-style:italic;color:var(--accent)}
+.claim-big.light{color:#FDF8F5}
+.claim-big.light em{color:var(--accent-peach)}
+
+/* ================= BEAT 1: 3D TRAINING HURDLE CARDS ================= */
+#hurdles-stage{
+  position:absolute;inset:0;z-index:10;perspective:1600px;
+}
+#hurdle-title{
+  position:absolute;left:130px;top:370px;width:720px;opacity:0;
+}
+#hurdle-cards{
+  position:absolute;right:120px;top:170px;width:860px;height:740px;
+  transform-style:preserve-3d;
+}
+.h-card{
+  position:absolute;width:620px;padding:34px 38px;border-radius:24px;
+  background:#FFFFFF;border:1.5px solid var(--border);
+  box-shadow:0 28px 65px rgba(28,27,25,.12);opacity:0;
+}
+.h-card.c1{left:30px;top:40px;transform:rotateX(16deg) rotateY(-14deg) rotateZ(-4deg)}
+.h-card.c2{left:140px;top:250px;transform:rotateX(14deg) rotateY(-12deg) rotateZ(2deg)}
+.h-card.c3{left:60px;top:460px;transform:rotateX(12deg) rotateY(-10deg) rotateZ(-2deg)}
+.h-tag{font-family:"Red Hat Mono",monospace;font-size:24px;color:var(--accent);letter-spacing:.08em}
+.h-title{font-family:"Gelasio",serif;font-size:38px;color:var(--ink);margin-top:8px}
+.h-sub{font-size:28px;color:var(--ink-soft);margin-top:6px}
+
+/* ================= BEAT 2: VOICEORB MARK EMERGES ================= */
+#orb-emerge{
+  position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;opacity:0;visibility:hidden;
+}
+.em-orb-wrap{position:relative;width:320px;height:320px;display:flex;align-items:center;justify-content:center}
+.em-ring{position:absolute;border-radius:50%;border:2px solid rgba(184,74,39,.4)}
+.em-ring.r1{inset:0}.em-ring.r2{inset:38px;border-style:dashed;border-color:rgba(151,51,17,.5)}
+.em-core{
+  width:150px;height:150px;border-radius:50%;
+  background:radial-gradient(circle at 38% 35%,var(--accent-peach),var(--accent-lit) 52%,var(--accent) 100%);
+  box-shadow:0 0 80px rgba(184,74,39,.45);
+}
+#em-title{
+  margin-top:46px;font-family:"Gelasio",serif;font-size:108px;font-weight:500;
+  color:var(--ink);letter-spacing:-.02em;opacity:0;
+}
+#em-sub{
+  margin-top:16px;font-size:36px;color:var(--ink-soft);opacity:0;
+}
+
+/* ================= BEAT 3: THERAPIST FOCUS ONBOARDING ================= */
+#focus-stage{
+  position:absolute;inset:0;z-index:14;padding:80px 120px;
+  display:grid;grid-template-columns:0.82fr 1.18fr;gap:76px;align-items:center;
+  opacity:0;visibility:hidden;
+}
+#focus-card{
+  background:#FFFFFF;border:1.5px solid var(--border);border-radius:28px;
+  padding:42px 46px;box-shadow:0 36px 85px rgba(28,27,25,.12);position:relative;opacity:0;
+}
+.fc-kicker{font-family:"Red Hat Mono",monospace;font-size:26px;color:var(--accent);letter-spacing:.1em}
+.fc-title{font-family:"Gelasio",serif;font-size:44px;color:var(--ink);margin-top:10px}
+.fc-grid{display:flex;flex-wrap:wrap;gap:16px;margin-top:32px}
+.fc-chip{
+  padding:16px 26px;border-radius:999px;border:2px solid var(--border);
+  background:var(--bg-canvas);font-size:28px;font-weight:700;color:var(--ink-soft);
+  display:flex;align-items:center;gap:12px;transition:none;
+}
+.fc-chip.on{background:var(--accent);border-color:var(--accent);color:#FFFFFF}
+.fc-dot{width:12px;height:12px;border-radius:50%;background:var(--border)}
+.fc-chip.on .fc-dot{background:var(--accent-peach)}
+#cursor-fc{
+  position:absolute;left:0;top:0;width:46px;height:46px;z-index:20;
+  pointer-events:none;opacity:0;filter:drop-shadow(0 6px 12px rgba(0,0,0,.25));
+}
+
+/* ================= BEAT 4–7: 4 AI CLIENTS IN SESSION ROOM ================= */
+#clients-stage{
+  position:absolute;inset:0;z-index:16;padding:54px 86px;
+  display:flex;flex-direction:column;justify-content:space-between;
+  opacity:0;visibility:hidden;
+}
+.sr-top{
+  display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1.5px solid rgba(87,66,60,.55);padding-bottom:24px;
+}
+.sr-left{display:flex;align-items:center;gap:22px}
+.sr-dot{width:16px;height:16px;border-radius:50%;background:var(--accent-lit)}
+.sr-brand{font-family:"Gelasio",serif;font-size:36px;color:#FDF8F5}
+.sr-step{font-family:"Red Hat Mono",monospace;font-size:28px;color:var(--accent-peach);letter-spacing:.1em}
+.sr-count{font-family:"Red Hat Mono",monospace;font-size:28px;color:#DEC0B8;font-variant-numeric:tabular-nums}
+
+.sr-body{
+  display:grid;grid-template-columns:0.92fr 1.08fr;gap:76px;align-items:center;flex:1;
+}
+.orb-col{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#sr-orb{position:relative;width:430px;height:430px;display:flex;align-items:center;justify-content:center}
+#sr-outer{
+  position:absolute;inset:0;border-radius:50%;
+  border:2px solid rgba(184,74,39,.45);
+  background:radial-gradient(circle,rgba(184,74,39,.18),transparent 70%);
+}
+#sr-mid{
+  position:absolute;inset:46px;border-radius:50%;
+  border:2px dashed rgba(255,181,159,.48);
+}
+#sr-core{
+  position:relative;width:254px;height:254px;border-radius:50%;overflow:hidden;
+  border:3.5px solid var(--accent-peach);
+  box-shadow:0 0 70px rgba(184,74,39,.5);
+}
+#sr-core img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+#sr-client-name{
+  margin-top:30px;font-family:"Gelasio",serif;font-size:54px;color:#FDF8F5;
+}
+#sr-client-meta{
+  margin-top:8px;font-family:"Red Hat Mono",monospace;font-size:28px;color:var(--accent-peach);
+}
+
+.sr-quote-card{
+  background:rgba(28,27,25,.9);border:1.5px solid rgba(87,66,60,.65);
+  border-radius:26px;padding:42px 46px;display:flex;flex-direction:column;gap:26px;
+}
+.sq-tag{
+  align-self:flex-start;padding:8px 20px;border-radius:999px;
+  border:1.5px solid rgba(184,74,39,.55);background:rgba(151,51,17,.22);
+  font-family:"Red Hat Mono",monospace;font-size:26px;color:var(--accent-peach);
+}
+.sq-text{
+  font-family:"Gelasio",serif;font-size:44px;line-height:1.35;color:#FDF8F5;
+}
+.sq-focus{
+  font-size:28px;color:#DEC0B8;line-height:1.4;
+}
+.wave-bars{display:flex;align-items:center;gap:10px;height:46px;margin-top:6px}
+.w-bar{width:8px;border-radius:999px;background:var(--accent-lit);height:12px}
+
+.sr-roster{
+  display:flex;align-items:center;justify-content:center;gap:24px;
+}
+.r-pill{
+  padding:12px 26px;border-radius:999px;border:1.5px solid rgba(87,66,60,.6);
+  font-family:"Red Hat Mono",monospace;font-size:26px;color:#A68B83;background:#1C1B19;
+}
+.r-pill.active{border-color:var(--accent-peach);background:var(--accent);color:#FFFFFF}
+
+/* ================= BEAT 8: 26 CLINICAL SCENARIOS MARQUEE ================= */
+#marquee-stage{
+  position:absolute;inset:0;z-index:18;display:flex;flex-direction:column;
+  justify-content:center;gap:48px;opacity:0;visibility:hidden;
+}
+.mq-head{padding:0 120px}
+.mq-rows{display:flex;flex-direction:column;gap:24px;overflow:hidden;width:1920px}
+.mq-row{display:flex;gap:22px;white-space:nowrap;will-change:transform}
+.mq-chip{
+  flex-shrink:0;padding:18px 32px;border-radius:16px;background:#FFFFFF;
+  border:1.5px solid var(--border);border-left:6px solid var(--accent-lit);
+  font-size:32px;font-weight:700;color:var(--ink);
+  box-shadow:0 12px 28px rgba(28,27,25,.06);
+}
+.mq-chip.teal{border-left-color:var(--teal)}
+
+/* ================= BEAT 9: D1 MEMORY INSPECTOR + CONTINUITY ================= */
+#memory-stage{
+  position:absolute;inset:0;z-index:20;padding:74px 96px;
+  display:grid;grid-template-columns:1.1fr 0.9fr;gap:64px;align-items:center;
+  opacity:0;visibility:hidden;
+}
+#mem-panel{
+  background:#FFFFFF;border:1.5px solid var(--border);border-radius:28px;
+  padding:40px 44px;box-shadow:0 36px 85px rgba(28,27,25,.12);
+  display:flex;flex-direction:column;gap:24px;opacity:0;
+}
+.mp-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid var(--border);padding-bottom:20px}
+.mp-title{font-family:"Gelasio",serif;font-size:38px;color:var(--ink)}
+.mp-badge{
+  padding:9px 20px;border-radius:999px;background:#E1F3FF;color:var(--teal);
+  font-family:"Red Hat Mono",monospace;font-size:24px;font-weight:500;
+}
+.mp-timeline{display:flex;align-items:center;gap:14px}
+.mp-sess{
+  flex:1;padding:18px 20px;border-radius:16px;background:var(--bg-low);border:1.5px solid var(--border);
+  font-family:"Red Hat Mono",monospace;font-size:24px;color:var(--ink);text-align:center;
+}
+.mp-sess.cur{background:#EAF5F9;border-color:var(--teal);color:var(--teal);font-weight:500}
+.mp-arrow{font-size:28px;color:var(--accent);font-weight:700}
+.mp-rows{display:flex;flex-direction:column;gap:14px}
+.mp-item{
+  padding:16px 22px;border-radius:14px;background:var(--bg-canvas);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:16px;opacity:0;
+}
+.mp-type{font-family:"Red Hat Mono",monospace;font-size:22px;color:var(--teal);white-space:nowrap}
+.mp-val{font-size:28px;color:var(--ink);font-weight:700}
+.mp-src{font-family:"Red Hat Mono",monospace;font-size:22px;color:var(--ink-soft)}
+
+/* ================= BEAT 10: GEMINI SCORECARD + PDF ================= */
+#review-stage{
+  position:absolute;inset:0;z-index:22;padding:74px 96px;
+  display:grid;grid-template-columns:0.84fr 1.16fr;gap:68px;align-items:center;
+  opacity:0;visibility:hidden;
+}
+#review-card{
+  background:#FFFFFF;border:1.5px solid var(--border);border-radius:26px;
+  box-shadow:0 40px 90px rgba(28,27,25,.14);overflow:hidden;position:relative;opacity:0;
+}
+.rv-top{
+  background:var(--bg-low);border-bottom:1.5px solid var(--border);
+  padding:26px 34px;display:flex;align-items:center;justify-content:space-between;
+}
+.rv-title{font-family:"Gelasio",serif;font-size:36px;color:var(--ink)}
+#pdf-btn{
+  padding:12px 26px;border-radius:999px;border:2px solid var(--accent);
+  background:#FFFFFF;color:var(--accent);font-size:26px;font-weight:700;
+}
+.rv-body{padding:32px 34px;display:flex;flex-direction:column;gap:22px}
+.score-row{display:flex;flex-direction:column;gap:8px}
+.score-label{display:flex;justify-content:space-between;font-size:27px;font-weight:700;color:var(--ink)}
+.score-val{font-family:"Red Hat Mono",monospace;color:var(--accent)}
+.score-track{height:15px;border-radius:999px;background:var(--bg-container);overflow:hidden}
+.score-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent-lit));width:0%}
+.score-fill.teal{background:linear-gradient(90deg,var(--teal),#0A84AB)}
+.rv-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px}
+.rv-tag{
+  padding:9px 16px;border-radius:999px;background:#EAF5F9;border:1.5px solid #9CD0E2;
+  color:var(--teal);font-family:"Red Hat Mono",monospace;font-size:20px;white-space:nowrap;
+}
+#pdf-toast{
+  padding:9px 16px;border-radius:12px;background:var(--ink);color:#FDF8F5;
+  font-family:"Red Hat Mono",monospace;font-size:20px;opacity:0;white-space:nowrap;
+}
+#cursor-rv{
+  position:absolute;left:0;top:0;width:44px;height:44px;z-index:25;
+  pointer-events:none;opacity:0;filter:drop-shadow(0 6px 12px rgba(0,0,0,.25));
+}
+
+/* ================= BEAT 11: CLOSING ================= */
+#closing{
+  position:absolute;inset:0;z-index:26;opacity:0;visibility:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.close-rings{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+.c-ring{
+  position:absolute;left:50%;top:50%;border-radius:50%;
+  border:1.5px solid rgba(184,74,39,.34);transform:translate(-50%,-50%);
+}
+.c-ring.r1{width:400px;height:400px}
+.c-ring.r2{width:650px;height:650px;border-style:dashed;border-color:rgba(255,181,159,.28)}
+.c-ring.r3{width:960px;height:960px;border-color:rgba(184,74,39,.16)}
+#close-mark{display:flex;align-items:center;gap:28px;position:relative;z-index:2;opacity:0}
+.close-dot{width:32px;height:32px;border-radius:50%;background:var(--accent-lit);box-shadow:0 0 38px rgba(184,74,39,.75)}
+.close-title{font-family:"Gelasio",serif;font-size:122px;font-weight:500;color:#FDF8F5;letter-spacing:-.02em}
+#close-tag{margin-top:26px;font-size:38px;color:#DEC0B8;position:relative;z-index:2;opacity:0}
+#close-url{
+  margin-top:24px;font-family:"Red Hat Mono",monospace;font-size:30px;color:var(--accent-peach);
+  letter-spacing:.05em;position:relative;z-index:2;opacity:0;
+}
+
+/* Developer Scrub Bar (?debug=1 only) */
+#ui{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%);
+  display:none;align-items:center;gap:14px;padding:11px 18px;border-radius:16px;
+  background:rgba(20,19,17,.92);border:1px solid rgba(222,192,184,.25);
+  font-size:14px;color:#DEC0B8;z-index:60;
+}
+#ui.on{display:flex}
+#ui button{background:#2B2A28;color:#FDF8F5;border:none;padding:8px 16px;border-radius:9px;font:inherit;cursor:pointer}
+#scrub{width:380px;accent-color:var(--accent-lit)}
+#clock{font-family:"Red Hat Mono",monospace;font-variant-numeric:tabular-nums;min-width:5.5ch;text-align:right}
+</style>
+</head>
+<body>
+
+<svg id="filters"><defs></defs></svg>
+
+<div id="stage">
+  <div id="world">
+    <div class="bg-layer" id="bg-cream">
+      <div class="blob blob-1"></div>
+      <div class="blob blob-2"></div>
+      <div class="blob blob-3"></div>
+    </div>
+    <div class="bg-layer" id="bg-terracotta"></div>
+    <div class="bg-layer" id="bg-room">
+      <img id="room-photo" src="assets/hero-room.jpg" alt="">
+    </div>
+
+    <!-- BEAT 1: Training Hurdles -->
+    <div id="hurdles-stage">
+      <div id="hurdle-title">
+        <div class="claim-big">
+          <span class="word-blur">Textbooks</span> <span class="word-blur">don't</span> <span class="word-blur"><em>pause.</em></span><br>
+          <span class="word-blur">Bots</span> <span class="word-blur">reset.</span>
+        </div>
+      </div>
+      <div id="hurdle-cards">
+        <div class="h-card c1">
+          <div class="h-tag">CASE STUDIES</div>
+          <div class="h-title">Static on paper</div>
+          <div class="h-sub">No pacing, silence, or deflection</div>
+        </div>
+        <div class="h-card c2">
+          <div class="h-tag">PEER ROLEPLAY</div>
+          <div class="h-title">Hard to schedule</div>
+          <div class="h-sub">Classmates already know the goal</div>
+        </div>
+        <div class="h-card c3">
+          <div class="h-tag">GENERIC CHATBOTS</div>
+          <div class="h-title">Forget everything</div>
+          <div class="h-sub">Zero continuity across sessions</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BEAT 2: VoiceOrb Mark Emerges -->
+    <div id="orb-emerge">
+      <div class="em-orb-wrap">
+        <div class="em-ring r1"></div>
+        <div class="em-ring r2"></div>
+        <div class="em-core"></div>
+      </div>
+      <div id="em-title">In The Room</div>
+      <div id="em-sub">Unscripted voice practice for trainee therapists</div>
+    </div>
+
+    <!-- BEAT 3: Therapist Focus Onboarding -->
+    <div id="focus-stage">
+      <div id="claim-focus">
+        <div class="claim-big" style="font-size:80px">
+          <span class="word-blur">Set</span> <span class="word-blur">your</span><br>
+          <span class="word-blur"><em>clinical</em></span> <span class="word-blur"><em>focus</em></span>
+        </div>
+      </div>
+      <div id="focus-card">
+        <div class="fc-kicker">ONBOARDING · PRACTICE GOALS</div>
+        <div class="fc-title">What are you practising today?</div>
+        <div class="fc-grid">
+          <div class="fc-chip" id="fc-1"><span class="fc-dot"></span>Active listening</div>
+          <div class="fc-chip" id="fc-2"><span class="fc-dot"></span>Open-ended inquiry</div>
+          <div class="fc-chip" id="fc-3"><span class="fc-dot"></span>Managing silence</div>
+          <div class="fc-chip" id="fc-4"><span class="fc-dot"></span>Exploring emotion</div>
+          <div class="fc-chip" id="fc-5"><span class="fc-dot"></span>Setting boundaries</div>
+        </div>
+        <svg id="cursor-fc" viewBox="0 0 32 32">
+          <path d="M6 3 L26 16 L16 18 L21 28 L17 30 L12 20 L6 25 Z" fill="#1C1B19" stroke="#FFFFFF" stroke-width="2"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- BEAT 4–7: 4 AI Clients in Dark Session Room -->
+    <div id="clients-stage">
+      <div class="sr-top">
+        <div class="sr-left">
+          <span class="sr-dot"></span>
+          <span class="sr-brand">In The Room</span>
+          <span class="sr-step" id="sr-step-lbl">CLIENT 01 OF 04 · LIVE VOICE</span>
+        </div>
+        <div class="sr-count" id="sr-clock-lbl">24kHz PCM · BARGE-IN READY</div>
+      </div>
+
+      <div class="sr-body">
+        <div class="orb-col">
+          <div id="sr-orb">
+            <div id="sr-outer"></div>
+            <div id="sr-mid"></div>
+            <div id="sr-core"><img id="sr-avatar-img" src="assets/anonymous.jpg" alt="Client portrait"></div>
+          </div>
+          <div id="sr-client-name">Anonymous</div>
+          <div id="sr-client-meta">34 · UNDISCLOSED · MINIMAL INTAKE</div>
+        </div>
+
+        <div class="sr-quote-card" id="sr-quote-card">
+          <div class="sq-tag" id="sq-tag">OPEN-ENDED DISCOVERY</div>
+          <div class="sq-text" id="sq-text">“I left the intake form mostly blank — I figured we could just talk.”</div>
+          <div class="sq-focus" id="sq-focus">Practise building comfort when almost nothing is known beforehand.</div>
+          <div class="wave-bars" id="wave-bars">
+            <div class="w-bar"></div><div class="w-bar"></div><div class="w-bar"></div><div class="w-bar"></div>
+            <div class="w-bar"></div><div class="w-bar"></div><div class="w-bar"></div><div class="w-bar"></div>
+            <div class="w-bar"></div><div class="w-bar"></div><div class="w-bar"></div><div class="w-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sr-roster">
+        <div class="r-pill active" id="rp-0">01 ANONYMOUS</div>
+        <div class="r-pill" id="rp-1">02 MAYA</div>
+        <div class="r-pill" id="rp-2">03 KABIR</div>
+        <div class="r-pill" id="rp-3">04 LIAM</div>
+      </div>
+    </div>
+
+    <!-- BEAT 8: 26 Clinical Scenarios Marquee -->
+    <div id="marquee-stage">
+      <div class="mq-head" id="claim-mq">
+        <div class="claim-big" style="font-size:84px">
+          <span class="word-blur">26</span> <span class="word-blur">clinical</span> <span class="word-blur">moments</span> <span class="word-blur"><em>to</em></span> <span class="word-blur"><em>practise</em></span>
+        </div>
+      </div>
+      <div class="mq-rows">
+        <div class="mq-row" id="mq-r1">
+          <div class="mq-chip">First-session conversations</div>
+          <div class="mq-chip teal">Hesitant clients</div>
+          <div class="mq-chip">Building trust over time</div>
+          <div class="mq-chip">Intellectualising emotions</div>
+          <div class="mq-chip teal">Family expectations</div>
+          <div class="mq-chip">First-session conversations</div>
+          <div class="mq-chip teal">Hesitant clients</div>
+          <div class="mq-chip">Building trust over time</div>
+        </div>
+        <div class="mq-row" id="mq-r2">
+          <div class="mq-chip teal">Avoidance &amp; resistance</div>
+          <div class="mq-chip">Boundaries &amp; guilt</div>
+          <div class="mq-chip teal">Holding silence</div>
+          <div class="mq-chip">Contradictory narratives</div>
+          <div class="mq-chip">Avoiding premature advice</div>
+          <div class="mq-chip teal">Avoidance &amp; resistance</div>
+          <div class="mq-chip">Boundaries &amp; guilt</div>
+          <div class="mq-chip teal">Holding silence</div>
+        </div>
+        <div class="mq-row" id="mq-r3">
+          <div class="mq-chip">Returning to unresolved topics</div>
+          <div class="mq-chip teal">Following up on intentions</div>
+          <div class="mq-chip">Recognising recurring patterns</div>
+          <div class="mq-chip teal">Maintaining continuity</div>
+          <div class="mq-chip">Returning to unresolved topics</div>
+          <div class="mq-chip teal">Following up on intentions</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BEAT 9: D1 Memory Inspector + Continuity -->
+    <div id="memory-stage">
+      <div id="mem-panel">
+        <div class="mp-head">
+          <div class="mp-title">Memory Inspector · Maya</div>
+          <div class="mp-badge">3 MEMORIES LINKED</div>
+        </div>
+        <div class="mp-timeline">
+          <div class="mp-sess">SESSION 01</div>
+          <div class="mp-arrow">→</div>
+          <div class="mp-sess cur">SESSION 02</div>
+          <div class="mp-arrow">→</div>
+          <div class="mp-sess">SESSION 03+</div>
+        </div>
+        <div class="mp-rows">
+          <div class="mp-item" id="mi-1">
+            <span class="mp-type">client_fact</span>
+            <span class="mp-val">Caregiver fatigue in Chennai</span>
+            <span class="mp-src">S01</span>
+          </div>
+          <div class="mp-item" id="mi-2">
+            <span class="mp-type">unresolved_topic</span>
+            <span class="mp-val">Guilt around saying no</span>
+            <span class="mp-src">S01</span>
+          </div>
+          <div class="mp-item" id="mi-3">
+            <span class="mp-type">client_intention</span>
+            <span class="mp-val">Reclaim 20 min for violin</span>
+            <span class="mp-src">S02</span>
+          </div>
+        </div>
+      </div>
+      <div id="claim-mem">
+        <div class="claim-big" style="font-size:82px">
+          <span class="word-blur">Every</span> <span class="word-blur">session</span><br>
+          <span class="word-blur"><em>remembers</em></span> <span class="word-blur"><em>the</em></span> <span class="word-blur"><em>last</em></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- BEAT 10: Gemini Practice Scorecard + PDF -->
+    <div id="review-stage">
+      <div id="claim-rv">
+        <div class="claim-big" style="font-size:80px">
+          <span class="word-blur">Formative</span><br>
+          <span class="word-blur">reflection</span> <span class="word-blur"><em>ready</em></span><br>
+          <span class="word-blur"><em>for</em></span> <span class="word-blur"><em>supervision</em></span>
+        </div>
+      </div>
+      <div id="review-card">
+        <div class="rv-top">
+          <div class="rv-title">Session 02 Review · Maya</div>
+          <div id="pdf-btn">Export PDF</div>
+        </div>
+        <div class="rv-body">
+          <div class="score-row">
+            <div class="score-label"><span>Open-ended inquiry</span><span class="score-val" id="sc-v1">0%</span></div>
+            <div class="score-track"><div class="score-fill" id="sc-f1"></div></div>
+          </div>
+          <div class="score-row">
+            <div class="score-label"><span>Emotional reflection</span><span class="score-val" id="sc-v2">0%</span></div>
+            <div class="score-track"><div class="score-fill teal" id="sc-f2"></div></div>
+          </div>
+          <div class="score-row">
+            <div class="score-label"><span>Holding silence</span><span class="score-val" id="sc-v3">0%</span></div>
+            <div class="score-track"><div class="score-fill" id="sc-f3"></div></div>
+          </div>
+          <div class="score-row">
+            <div class="score-label"><span>Continuity follow-up</span><span class="score-val" id="sc-v4">0%</span></div>
+            <div class="score-track"><div class="score-fill teal" id="sc-f4"></div></div>
+          </div>
+          <div class="rv-foot">
+            <div class="rv-tag">UNRESOLVED TOPIC · BOUNDARY GUILT</div>
+            <div id="pdf-toast">Saved: supervision-record.pdf</div>
+          </div>
+        </div>
+        <svg id="cursor-rv" viewBox="0 0 32 32">
+          <path d="M6 3 L26 16 L16 18 L21 28 L17 30 L12 20 L6 25 Z" fill="#1C1B19" stroke="#FFFFFF" stroke-width="2"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- BEAT 11: Closing Room Pull-back -->
+    <div id="closing">
+      <div class="close-rings">
+        <div class="c-ring r1"></div>
+        <div class="c-ring r2"></div>
+        <div class="c-ring r3"></div>
+      </div>
+      <div id="close-mark">
+        <span class="close-dot"></span>
+        <span class="close-title">In The Room</span>
+      </div>
+      <div id="close-tag">Voice AI practice environment for early-career therapists</div>
+      <div id="close-url">in-the-room.welness.workers.dev</div>
+    </div>
+  </div>
+
+  <div id="grain"></div>
+  <div class="vignette"></div>
+</div>
+
+<div id="ui">
+  <button id="btn-play">Pause</button>
+  <button id="btn-restart">Restart</button>
+  <input id="scrub" type="range" min="0" max="1000" value="0">
+  <span id="clock">0.00s</span>
+</div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+const wordsIn=(container,at,{dur=.62,st=.11}={})=>{
+  const words=$$('.word-blur',container);
+  tl.set(container,{autoAlpha:1},at);
+  tl.fromTo(words,
+    {opacity:0,y:28,filter:'blur(12px)'},
+    {opacity:1,y:0,filter:'blur(0px)',duration:dur,ease:'power3.out',stagger:st,immediateRender:false},at);
+};
+
+/* ============ DETERMINISTIC CLIENT ROSTER DATA ============ */
+const CLIENT_BEATS=[
+  {
+    start:14.8,
+    step:'CLIENT 01 OF 04 · LIVE VOICE',
+    img:'assets/anonymous.jpg',
+    name:'Anonymous',
+    meta:'34 · UNDISCLOSED · MINIMAL INTAKE',
+    tag:'OPEN-ENDED DISCOVERY',
+    quote:'“I left the intake form mostly blank — I figured we could just talk.”',
+    focus:'Practise building comfort when almost nothing is known beforehand.'
+  },
+  {
+    start:22.0,
+    step:'CLIENT 02 OF 04 · LIVE VOICE',
+    img:'assets/maya.jpg',
+    name:'Maya',
+    meta:'36 · CHENNAI · VIOLINIST & MUSIC TEACHER',
+    tag:'CAREGIVER FATIGUE',
+    quote:'“Lately I’ve been feeling like I’m running on empty.”',
+    focus:'Notice when clients minimise exhaustion or redirect away from themselves.'
+  },
+  {
+    start:28.5,
+    step:'CLIENT 03 OF 04 · LIVE VOICE',
+    img:'assets/kabir.jpg',
+    name:'Kabir',
+    meta:'29 · MUMBAI · CREATIVE STRATEGIST',
+    tag:'FAMILY & IDENTITY',
+    quote:'“Caught between who I am with friends and what my family expects.”',
+    focus:'Explore code-switching, loyalty, and unspoken fear of fracture.'
+  },
+  {
+    start:35.0,
+    step:'CLIENT 04 OF 04 · LIVE VOICE',
+    img:'assets/liam.jpg',
+    name:'Liam',
+    meta:'34 · RISHIKESH · FORMER FINANCE ANALYST',
+    tag:'BURNOUT & STILLNESS',
+    quote:'“The quiet here has been louder than I expected.”',
+    focus:'Sit with emptiness instead of rushing to fix it with advice.'
+  }
+];
+
+let lastClientIdx = -1;
+function applyClientForTime(t){
+  let idx=0;
+  for(let i=0;i<CLIENT_BEATS.length;i++){
+    if(t >= CLIENT_BEATS[i].start) idx=i;
+  }
+  if(idx === lastClientIdx) return;
+  lastClientIdx = idx;
+  const c = CLIENT_BEATS[idx];
+  $('#sr-step-lbl').textContent = c.step;
+  $('#sr-avatar-img').src = c.img;
+  $('#sr-client-name').textContent = c.name;
+  $('#sr-client-meta').textContent = c.meta;
+  $('#sq-tag').textContent = c.tag;
+  $('#sq-text').textContent = c.quote;
+  $('#sq-focus').textContent = c.focus;
+  for(let i=0;i<4;i++){
+    $(`#rp-${i}`).classList.toggle('active', i===idx);
+  }
+}
+
+/* ============ DETERMINISTIC RENDER LOOP (pure function of t) ============ */
+const W=1920, H=1080;
+const CAM={s:1, fx:W/2, fy:H/2};
+const shot=(at,dur,s,fx,fy,ease='power2.inOut')=>tl.to(CAM,{s,fx,fy,duration:dur,ease},at);
+const world=$('#world'), grainEl=$('#grain'), blobs=$$('.blob');
+const srOuter=$('#sr-outer'), srMid=$('#sr-mid'), srCore=$('#sr-core');
+const waveBars=$$('.w-bar');
+const mq1=$('#mq-r1'), mq2=$('#mq-r2'), mq3=$('#mq-r3');
+const closeRings=$$('.c-ring');
+
+function render(t){
+  // 1. World camera rig with gentle breathing
+  const breath=1 + 0.008*Math.sin(t*0.7);
+  const s=CAM.s * breath;
+  let tx=W/2 - CAM.fx*s, ty=H/2 - CAM.fy*s;
+  tx=Math.min(80*s, Math.max(W - (W+80)*s, tx));
+  ty=Math.min(80*s, Math.max(H - (H+80)*s, ty));
+  world.style.transform=`translate3d(${tx.toFixed(2)}px,${ty.toFixed(2)}px,0) scale(${s.toFixed(4)})`;
+
+  // 2. Stepped deterministic grain (12fps)
+  const k=Math.floor(t*12);
+  grainEl.style.transform=`translate(${(k*37)%60 - 30}px,${(k*61)%60 - 30}px)`;
+
+  // 3. Cream blobs drift
+  blobs[0].style.transform=`translate(${(Math.sin(t*0.42)*55).toFixed(1)}px,${(Math.cos(t*0.34)*38).toFixed(1)}px)`;
+  blobs[1].style.transform=`translate(${(Math.cos(t*0.36)*-52).toFixed(1)}px,${(Math.sin(t*0.4)*42).toFixed(1)}px)`;
+  blobs[2].style.transform=`translate(${(Math.sin(t*0.48+1.2)*44).toFixed(1)}px,${(Math.cos(t*0.44)*-34).toFixed(1)}px)`;
+
+  // 4. Deterministic client state & VoiceOrb pulse (active across 14.8..41.5s)
+  applyClientForTime(t);
+  const inClients = (t>=14.8 && t<=41.5);
+  const amp = inClients ? Math.max(0.15, 0.55 + 0.35*Math.sin(t*8.4) + 0.25*Math.cos(t*13.9)) : 0;
+  srCore.style.transform=`scale(${(1 + 0.02*Math.sin(t*1.5) + amp*0.12).toFixed(4)})`;
+  srMid.style.transform=`scale(${(1 + 0.03*Math.sin(t*1.2+.7) + amp*0.22).toFixed(4)}) rotate(${(t*14).toFixed(1)}deg)`;
+  srOuter.style.transform=`scale(${(1 + 0.04*Math.cos(t*1.1) + amp*0.32).toFixed(4)})`;
+  srOuter.style.opacity=(0.35 + amp*0.55).toFixed(3);
+  waveBars.forEach((b,idx)=>{
+    const h = 10 + (inClients ? (28 * (0.4 + 0.6*Math.abs(Math.sin(t*9.2 + idx*0.7)))) : 0);
+    b.style.height = `${h.toFixed(1)}px`;
+  });
+
+  // 5. Marquee chip streams (pure function of t)
+  const mqRel = Math.max(0, t - 41.2);
+  mq1.style.transform=`translate3d(${(-mqRel*75).toFixed(1)}px,0,0)`;
+  mq2.style.transform=`translate3d(${(-520 + mqRel*68).toFixed(1)}px,0,0)`;
+  mq3.style.transform=`translate3d(${(-mqRel*62).toFixed(1)}px,0,0)`;
+
+  // 6. Closing concentric rings
+  closeRings.forEach((r,idx)=>{
+    const sc = 1 + 0.045*Math.sin(t*0.85 - idx*0.7);
+    r.style.transform=`translate(-50%,-50%) scale(${sc.toFixed(4)}) rotate(${(t*(idx===1?-6:4)).toFixed(1)}deg)`;
+  });
+}
+
+/* ============ TIMELINE (62.0s) ============ */
+const Q=new URLSearchParams(location.search);
+const DURATION=62.0;
+const tl=gsap.timeline({paused:true});
+
+const centerIn=(el,root)=>{
+  let x=el.offsetWidth*0.55, y=el.offsetHeight*0.58, n=el;
+  while(n && n!==root){ x+=n.offsetLeft; y+=n.offsetTop; n=n.offsetParent; }
+  return {x,y};
+};
+const fc1Pos=centerIn($('#fc-1'), $('#focus-card'));
+const fc2Pos=centerIn($('#fc-2'), $('#focus-card'));
+const fc3Pos=centerIn($('#fc-3'), $('#focus-card'));
+const pdfBtnPos=centerIn($('#pdf-btn'), $('#review-card'));
+
+// Reset at t=0
+tl.set('#bg-cream',{autoAlpha:1},0);
+tl.set(['#bg-terracotta','#bg-room','#orb-emerge','#focus-stage','#clients-stage','#marquee-stage','#memory-stage','#review-stage','#closing'],{autoAlpha:0},0);
+tl.set('#hurdles-stage',{autoAlpha:1},0);
+tl.set(CAM,{s:1,fx:W/2,fy:H/2},0);
+
+// ---- BEAT 1: 3D Training Hurdle Cards (0.0 - 5.2s) ----
+wordsIn($('#hurdle-title'), 0.25, {dur:.65,st:.14});
+tl.fromTo('.h-card.c1',{opacity:0,y:80,x:60},{opacity:1,y:0,x:0,duration:.85,ease:'power3.out',immediateRender:false},0.45);
+tl.fromTo('.h-card.c2',{opacity:0,y:90,x:80},{opacity:1,y:0,x:0,duration:.85,ease:'power3.out',immediateRender:false},0.80);
+tl.fromTo('.h-card.c3',{opacity:0,y:100,x:70},{opacity:1,y:0,x:0,duration:.85,ease:'power3.out',immediateRender:false},1.15);
+shot(1.2, 3.2, 1.04, 1020, 540, 'sine.inOut');
+
+// Scatter hurdles aside as VoiceOrb emerges
+tl.to('#hurdle-title',{opacity:0,x:-90,duration:.5,ease:'power2.in'},4.55);
+tl.to('.h-card.c1',{x:380,y:-240,opacity:0,duration:.55,ease:'power2.in'},4.55);
+tl.to('.h-card.c2',{x:420,opacity:0,duration:.55,ease:'power2.in'},4.65);
+tl.to('.h-card.c3',{x:380,y:240,opacity:0,duration:.55,ease:'power2.in'},4.75);
+tl.set('#hurdles-stage',{autoAlpha:0},5.30);
+
+// ---- BEAT 2: VoiceOrb Mark Emerges (5.1 - 9.6s) ----
+shot(5.1, 0.85, 1.0, W/2, H/2, 'power3.out');
+tl.set('#orb-emerge',{autoAlpha:1},5.05);
+tl.fromTo('.em-orb-wrap',{scale:.25,opacity:0},{scale:1,opacity:1,duration:.9,ease:'back.out(1.6)',immediateRender:false},5.15);
+tl.fromTo('#em-title',{opacity:0,y:34,filter:'blur(12px)'},{opacity:1,y:0,filter:'blur(0px)',duration:.8,ease:'power3.out',immediateRender:false},5.85);
+tl.fromTo('#em-sub',{opacity:0,y:22},{opacity:1,y:0,duration:.65,ease:'power3.out',immediateRender:false},6.45);
+shot(6.5, 2.5, 1.08, W/2, H/2, 'sine.inOut');
+
+tl.to('#orb-emerge',{opacity:0,scale:1.12,duration:.55,ease:'power2.in'},9.05);
+tl.set('#orb-emerge',{autoAlpha:0},9.65);
+
+// ---- BEAT 3: Therapist Focus Onboarding (9.45 - 14.8s) ----
+shot(9.45, 0.75, 1.0, W/2, H/2, 'power3.out');
+tl.set('#focus-stage',{autoAlpha:1},9.45);
+wordsIn($('#claim-focus'), 9.65, {dur:.6,st:.12});
+tl.fromTo('#focus-card',{opacity:0,y:50},{opacity:1,y:0,duration:.75,ease:'power3.out',immediateRender:false},9.80);
+
+// Cursor selects 3 focus chips deterministically
+tl.fromTo('#cursor-fc',{opacity:0,x:fc1Pos.x+160,y:fc1Pos.y+150},{opacity:1,x:fc1Pos.x,y:fc1Pos.y,duration:.65,ease:'power2.inOut',immediateRender:false},10.65);
+tl.to('#fc-1',{backgroundColor:'#973311',borderColor:'#973311',color:'#FFFFFF',duration:.18},11.30);
+tl.to('#cursor-fc',{x:fc2Pos.x,y:fc2Pos.y,duration:.45,ease:'power2.inOut'},11.65);
+tl.to('#fc-2',{backgroundColor:'#973311',borderColor:'#973311',color:'#FFFFFF',duration:.18},12.12);
+tl.to('#cursor-fc',{x:fc3Pos.x,y:fc3Pos.y,duration:.45,ease:'power2.inOut'},12.45);
+tl.to('#fc-3',{backgroundColor:'#973311',borderColor:'#973311',color:'#FFFFFF',duration:.18},12.92);
+shot(11.4, 2.2, 1.03, 980, 540, 'power2.inOut');
+
+// ---- BEAT 4–7: 4 AI Clients in Session Room (14.4 - 41.5s) ----
+tl.to('#focus-stage',{opacity:0,scale:.95,duration:.5,ease:'power2.in'},14.30);
+tl.set('#focus-stage',{autoAlpha:0},14.85);
+shot(14.30, 0.55, 1.35, W/2, H/2, 'power2.in');
+tl.set('#bg-room',{autoAlpha:1},14.70);
+tl.fromTo('#bg-room',{opacity:0},{opacity:1,duration:.5,immediateRender:false},14.70);
+shot(14.85, 0.8, 1.0, W/2, H/2, 'power3.out');
+tl.set('#clients-stage',{autoAlpha:1},14.80);
+tl.fromTo('#clients-stage',{opacity:0},{opacity:1,duration:.45,immediateRender:false},14.80);
+
+// Smooth card transitions between the 4 clients (22.0s, 28.5s, 35.0s)
+[22.0, 28.5, 35.0].forEach((at,idx)=>{
+  tl.to('#sr-quote-card',{opacity:0,y:-18,duration:.24,ease:'power2.in'},at-0.25);
+  tl.to('#sr-core',{scale:.86,opacity:.4,duration:.24,ease:'power2.in'},at-0.25);
+  tl.to('#sr-quote-card',{opacity:1,y:0,duration:.45,ease:'power3.out'},at+0.02);
+  tl.to('#sr-core',{scale:1,opacity:1,duration:.45,ease:'back.out(1.4)'},at+0.02);
+  // Subtle camera breath per client without clipping top header
+  shot(at+0.2, 4.5, idx%2===0 ? 1.035 : 1.0, idx%2===0 ? 980 : 945, 540, 'sine.inOut');
+});
+
+// ---- BEAT 8: 26 Clinical Scenarios Marquee (41.3 - 46.8s) ----
+tl.to('#clients-stage',{opacity:0,y:-60,duration:.55,ease:'power2.in'},41.25);
+tl.set(['#clients-stage','#bg-room'],{autoAlpha:0},41.85);
+shot(41.25, 0.75, 1.0, W/2, H/2, 'power3.out');
+
+tl.set('#marquee-stage',{autoAlpha:1},41.45);
+tl.fromTo('#marquee-stage',{opacity:0,y:60},{opacity:1,y:0,duration:.7,ease:'power3.out',immediateRender:false},41.45);
+wordsIn($('#claim-mq'), 41.65, {dur:.58,st:.10});
+shot(42.5, 3.6, 1.04, W/2, 580, 'sine.inOut');
+
+// ---- BEAT 9: D1 Memory Inspector + Continuity (46.5 - 52.8s) ----
+tl.to('#marquee-stage',{opacity:0,y:-50,duration:.5,ease:'power2.in'},46.45);
+tl.set('#marquee-stage',{autoAlpha:0},47.00);
+shot(46.5, 0.7, 1.0, W/2, H/2, 'power3.out');
+
+tl.set('#memory-stage',{autoAlpha:1},46.70);
+tl.fromTo('#mem-panel',{opacity:0,y:44},{opacity:1,y:0,duration:.7,ease:'power3.out',immediateRender:false},46.75);
+wordsIn($('#claim-mem'), 46.95, {dur:.6,st:.11});
+tl.fromTo('#mi-1',{opacity:0,x:-24},{opacity:1,x:0,duration:.45,ease:'power3.out',immediateRender:false},47.55);
+tl.fromTo('#mi-2',{opacity:0,x:-24},{opacity:1,x:0,duration:.45,ease:'power3.out',immediateRender:false},48.05);
+tl.fromTo('#mi-3',{opacity:0,x:-24},{opacity:1,x:0,duration:.45,ease:'power3.out',immediateRender:false},48.55);
+shot(48.8, 3.0, 1.06, 720, 540, 'sine.inOut');
+
+// ---- BEAT 10: Gemini Practice Scorecard + PDF (52.4 - 57.5s) ----
+tl.to('#memory-stage',{opacity:0,x:-70,duration:.5,ease:'power2.in'},52.35);
+tl.set('#memory-stage',{autoAlpha:0},52.90);
+shot(52.4, 0.7, 1.0, W/2, H/2, 'power3.out');
+
+tl.set('#review-stage',{autoAlpha:1},52.65);
+wordsIn($('#claim-rv'), 52.80, {dur:.58,st:.10});
+tl.fromTo('#review-card',{opacity:0,y:48},{opacity:1,y:0,duration:.68,ease:'power3.out',immediateRender:false},52.85);
+
+const bars=[
+  {f:'#sc-f1',v:'#sc-v1',target:86},
+  {f:'#sc-f2',v:'#sc-v2',target:81},
+  {f:'#sc-f3',v:'#sc-v3',target:92},
+  {f:'#sc-f4',v:'#sc-v4',target:88},
+];
+bars.forEach((b,i)=>{
+  const obj={n:0};
+  tl.to(b.f,{width:b.target+'%',duration:.8,ease:'power3.out'},53.25+i*0.13);
+  tl.to(obj,{n:b.target,duration:.8,ease:'power3.out',onUpdate(){
+    $(b.v).textContent=Math.round(obj.n)+'%';
+  }},53.25+i*0.13);
+});
+
+tl.fromTo('#cursor-rv',{opacity:0,x:pdfBtnPos.x-220,y:pdfBtnPos.y+260},{opacity:1,x:pdfBtnPos.x,y:pdfBtnPos.y,duration:.68,ease:'power2.inOut',immediateRender:false},54.35);
+tl.to('#pdf-btn',{scale:.92,duration:.11,ease:'power2.in'},55.10);
+tl.to('#pdf-btn',{scale:1,duration:.2,ease:'back.out(2)'},55.21);
+tl.fromTo('#pdf-toast',{opacity:0,y:16},{opacity:1,y:0,duration:.4,ease:'power3.out',immediateRender:false},55.30);
+
+// ---- BEAT 11: Closing Pull-Back (57.2 - 62.0s) ----
+tl.to('#review-stage',{opacity:0,scale:.95,duration:.55,ease:'power2.in'},57.15);
+tl.set('#review-stage',{autoAlpha:0},57.75);
+tl.set('#bg-room',{autoAlpha:1},57.20);
+tl.fromTo('#bg-room',{opacity:0},{opacity:1,duration:.65,immediateRender:false},57.20);
+tl.set('#closing',{autoAlpha:1},57.35);
+tl.fromTo('#close-mark',{opacity:0,scale:1.15,filter:'blur(16px)'},{opacity:1,scale:1,filter:'blur(0px)',duration:.95,ease:'power3.out',immediateRender:false},57.50);
+tl.fromTo('#close-tag',{opacity:0,y:22},{opacity:1,y:0,duration:.7,ease:'power3.out',immediateRender:false},58.25);
+tl.fromTo('#close-url',{opacity:0,y:16},{opacity:1,y:0,duration:.65,ease:'power3.out',immediateRender:false},58.65);
+shot(57.40, 4.5, 1.07, W/2, H/2, 'sine.inOut');
+
+tl.to({},{duration:.01},DURATION);
+
+/* ============ STAGE FIT, LOOP, SCRUB & EXPORT API ============ */
+const stage=$('#stage');
+const fit=()=>{
+  const s=Math.min(innerWidth/1920,innerHeight/1080);
+  stage.style.transform=`translate(-50%,-50%) scale(${s})`;
+};
+addEventListener('resize',fit); fit();
+
+const clock=$('#clock'), scrub=$('#scrub'), btn=$('#btn-play');
+let scrubbing=false;
+(function frame(){
+  const t=tl.time();
+  render(t);
+  clock.textContent=t.toFixed(2)+'s';
+  if(!scrubbing) scrub.value=String(t/DURATION*1000);
+  requestAnimationFrame(frame);
+})();
+
+const toggle=()=>{
+  if(tl.paused()||tl.progress()>=1){
+    if(tl.progress()>=1) tl.progress(0);
+    tl.play(); btn.textContent='Pause';
+  } else { tl.pause(); btn.textContent='Play'; }
+};
+btn.onclick=toggle;
+$('#btn-restart').onclick=()=>{tl.pause(0);tl.play();btn.textContent='Pause';};
+scrub.addEventListener('pointerdown',()=>{scrubbing=true;tl.pause();btn.textContent='Play';});
+addEventListener('pointerup',()=>scrubbing=false);
+scrub.addEventListener('input',()=>{tl.pause();tl.time(scrub.value/1000*DURATION);});
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();toggle();}
+  if(/^[rR]$/.test(e.key)){tl.pause(0);tl.play();}
+  if(/^[hH]$/.test(e.key)) $('#ui').classList.toggle('on');
+});
+if(Q.has('debug')) $('#ui').classList.add('on');
+tl.eventCallback('onComplete',()=>{tl.play(0);});
+
+const seek=t=>{
+  tl.pause();
+  tl.time(t,false);
+  if(gsap.ticker.tick) gsap.ticker.tick();
+  render(t);
+};
+window.OPENER={tl,DURATION,W,H,seek,ready:false};
+document.fonts.ready.then(()=>{
+  window.OPENER.ready=true;
+  if(!Q.has('clean')) tl.play(0);
+});
+</script>
+</body>
+</html>

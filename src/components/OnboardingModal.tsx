@@ -1,5 +1,6 @@
 import { ArrowRight, CheckCircle2, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { BRAND } from '../../shared/brand';
 import type { TherapistProfile } from '../../shared/types';
 import { loginTherapist, registerTherapist } from '../lib/api';
 
@@ -45,6 +46,14 @@ export function OnboardingModal({
     therapist: TherapistProfile;
     workspaceId: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setTab(initialTab);
+      setStep(1);
+      setError(null);
+    }
+  }, [open, initialTab]);
 
   useEffect(() => {
     if (!open) return;
@@ -129,10 +138,10 @@ export function OnboardingModal({
         {step === 1 && (
           <>
             <p className="font-mono-editorial text-[11px] uppercase tracking-widest text-[#973311]">
-              In The Room
+              {BRAND.name}
             </p>
             <h2 id="onboarding-title" className="mt-1 font-serif-editorial text-2xl text-[#1C1B19]">
-              {tab === 'login' ? 'Welcome back to your practice desk' : 'Create your therapist account'}
+              {tab === 'login' ? 'Welcome back to your workspace' : 'Create your therapist account'}
             </h2>
             <p className="mt-1.5 text-xs text-[#57423C]">
               {tab === 'login'

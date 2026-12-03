@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="en">
+<!-- Made with the Bang Motion skill v1.19.0 by Bang Tutorial (https://youtube.com/bangtutorial) - MIT - https://github.com/bangtutorial/bang-motion -->
+<head>
+<meta charset="utf-8">
+<title>In The Room — Product Video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Lato:wght@300;400;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<style>
+:root{
+  --bg-canvas:#FDF8F5;
+  --bg-surface:#FFFFFF;
+  --bg-low:#F8F3EF;
+  --bg-container:#F2EDE9;
+  --ink:#1C1B19;
+  --ink-soft:#57423C;
+  --border:#DEC0B8;
+  --accent:#973311;
+  --accent-lit:#B84A27;
+  --accent-peach:#FFB59F;
+  --teal:#005C7A;
+  --teal-lit:#7DD1FA;
+  --room:#141311;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{
+  width:100%;height:100%;background:#0C0B0A;overflow:hidden;
+  font-family:"Lato",-apple-system,BlinkMacSystemFont,sans-serif;
+  color:var(--ink);
+}
+#filters{position:fixed;width:0;height:0;opacity:0;pointer-events:none}
+
+/* Fixed 1920x1080 stage scaled cleanly to viewport */
+#stage{
+  position:fixed;left:50%;top:50%;width:1920px;height:1080px;
+  transform:translate(-50%,-50%) scale(1);overflow:hidden;background:var(--bg-canvas);
+}
+#world{position:absolute;inset:0;will-change:transform;transform-origin:50% 50%}
+
+/* Background surfaces (all inside #world so camera moves the world) */
+.bg-layer{position:absolute;inset:-80px;pointer-events:none}
+#bg-cream{
+  background:radial-gradient(75% 65% at 22% 18%,#FFFDFB 0%,var(--bg-canvas) 55%,#F3EAE3 100%);
+  opacity:1;visibility:visible;
+}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);will-change:transform}
+.blob-1{left:-120px;top:-180px;width:980px;height:980px;background:radial-gradient(circle,rgba(222,192,184,.58),transparent 68%)}
+.blob-2{right:-140px;bottom:-220px;width:1050px;height:1050px;background:radial-gradient(circle,rgba(184,74,39,.18),transparent 68%)}
+.blob-3{left:640px;top:380px;width:720px;height:720px;background:radial-gradient(circle,rgba(0,92,122,.08),transparent 68%)}
+
+#bg-terracotta{
+  background:radial-gradient(65% 55% at 75% 30%,rgba(255,181,159,.22),transparent 65%),
+             linear-gradient(155deg,#6E2108 0%,#973311 48%,#B84A27 100%);
+  opacity:0;visibility:hidden;
+}
+.tc-ring{
+  position:absolute;left:50%;top:50%;border-radius:50%;
+  border:1.5px solid rgba(255,236,231,.14);transform:translate(-50%,-50%);
+}
+.tc-ring.r1{width:680px;height:680px}
+.tc-ring.r2{width:1080px;height:1080px}
+.tc-ring.r3{width:1520px;height:1520px}
+
+#bg-room{
+  background:radial-gradient(60% 45% at 50% 102%,rgba(184,74,39,.26),transparent 68%),
+             linear-gradient(180deg,#100F0D 0%,#141311 60%,#1B1714 100%);
+  opacity:0;visibility:hidden;
+}
+#room-photo{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  opacity:.13;filter:saturate(.85) contrast(1.08);
+}
+
+/* Deterministic subtle paper grain overlay */
+#grain{
+  position:absolute;inset:-60px;pointer-events:none;z-index:35;
+  opacity:.065;mix-blend-mode:multiply;
+  background-image:radial-gradient(rgba(28,27,25,.85) 1px,transparent 0);
+  background-size:6px 6px;
+}
+.vignette{
+  position:absolute;inset:0;pointer-events:none;z-index:36;opacity:.22;
+  background:radial-gradient(ellipse 82% 76% at 50% 50%,transparent 52%,rgba(20,19,17,.65) 100%);
+}
+
+/* Typography helpers — initial hidden states in CSS */
+.font-serif{font-family:"Gelasio",Georgia,serif}
+.font-mono{font-family:"Red Hat Mono",ui-monospace,monospace}
+.wd{display:inline-block;white-space:nowrap}
+.ch{display:inline-block;will-change:transform,opacity,filter;opacity:0}
+.word-blur{display:inline-block;opacity:0;will-change:transform,opacity,filter}
+
+/* ================= BEAT 1: OPENING (WORD GAP + CLIENT STACK) ================= */
+#beat-open{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  gap:76px;z-index:10;
+}
+.open-phrase{
+  font-family:"Gelasio",Georgia,serif;font-size:78px;font-weight:500;
+  letter-spacing:-.02em;color:var(--ink);line-height:1.1;white-space:nowrap;
+  opacity:0;
+}
+.open-phrase em{font-style:italic;color:var(--accent)}
+#open-stack{
+  position:relative;width:255px;height:315px;flex-shrink:0;opacity:0;
+}
+.stack-card{
+  position:absolute;inset:0;border-radius:20px;overflow:hidden;
+  border:3px solid #FFFFFF;background:#FFFFFF;
+  box-shadow:0 24px 55px rgba(28,27,25,.18);
+}
+.stack-card img{width:100%;height:100%;object-fit:cover;object-position:50% 22%}
+.stack-tag{
+  position:absolute;left:14px;bottom:14px;padding:6px 14px;border-radius:999px;
+  background:rgba(20,19,17,.84);color:#FDF8F5;font-family:"Red Hat Mono",monospace;
+  font-size:24px;letter-spacing:.06em;
+}
+
+/* ================= BEAT 2: PRACTICE DESK ================= */
+#desk-wrap{
+  position:absolute;left:50%;top:50%;width:1540px;height:860px;
+  transform:translate(-50%,-50%);perspective:1600px;z-index:12;
+  opacity:0;visibility:hidden;
+}
+#desk-panel{
+  width:100%;height:100%;border-radius:28px;background:var(--bg-surface);
+  border:1.5px solid var(--border);
+  box-shadow:0 42px 95px rgba(28,27,25,.14);
+  overflow:hidden;display:flex;flex-direction:column;
+}
+.desk-bar{
+  height:92px;padding:0 40px;background:var(--bg-low);border-bottom:1.5px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.brand-lock{display:flex;align-items:center;gap:14px}
+.brand-dot{width:16px;height:16px;border-radius:50%;background:var(--accent-lit);display:inline-block}
+.brand-name{font-family:"Gelasio",serif;font-size:34px;font-weight:500;color:var(--ink)}
+.desk-pill{
+  font-family:"Red Hat Mono",monospace;font-size:26px;letter-spacing:.1em;
+  color:var(--ink-soft);text-transform:uppercase;
+}
+.desk-body{padding:38px 40px;flex:1;display:flex;flex-direction:column;gap:28px}
+.desk-heading{font-family:"Gelasio",serif;font-size:46px;font-weight:500;color:var(--ink)}
+.client-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;flex:1}
+.c-card{
+  border-radius:20px;background:var(--bg-canvas);border:1.5px solid var(--border);
+  overflow:hidden;display:flex;flex-direction:column;position:relative;
+  box-shadow:0 10px 28px rgba(28,27,25,.06);
+}
+.c-card.maya-card{border-color:var(--accent-lit);box-shadow:0 16px 38px rgba(151,51,17,.14)}
+.c-img{height:310px;width:100%;overflow:hidden;position:relative}
+.c-img img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.c-meta{padding:22px 22px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+.c-name{font-family:"Gelasio",serif;font-size:36px;color:var(--ink)}
+.c-role{font-family:"Red Hat Mono",monospace;font-size:24px;color:var(--ink-soft)}
+.ui-lines{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.ui-line{height:10px;border-radius:999px;background:#E5D9D2;width:100%}
+.ui-line.w75{width:76%}.ui-line.w55{width:56%}
+.c-btn{
+  margin-top:auto;align-self:flex-start;padding:12px 24px;border-radius:999px;
+  font-size:26px;font-weight:700;background:#EFE6E0;color:var(--ink);
+  position:relative;
+}
+.c-card.maya-card .c-btn{background:var(--accent);color:#FFFFFF}
+#btn-ripple{
+  position:absolute;inset:-6px;border-radius:999px;border:3px solid var(--accent-peach);
+  opacity:0;pointer-events:none;
+}
+
+/* Cursor inside desk so it scales with camera */
+#cursor{
+  position:absolute;left:0;top:0;width:48px;height:48px;z-index:30;
+  pointer-events:none;opacity:0;filter:drop-shadow(0 6px 12px rgba(0,0,0,.28));
+}
+
+/* ================= BEAT 3: LIFTED MAYA CARD + TERRACOTTA CLAIM ================= */
+#lifted-maya{
+  position:absolute;left:170px;top:175px;width:620px;
+  border-radius:26px;background:var(--bg-surface);border:2px solid rgba(255,236,231,.35);
+  box-shadow:0 48px 110px rgba(20,19,17,.45);overflow:hidden;
+  z-index:16;opacity:0;visibility:hidden;
+}
+#lifted-maya .l-photo{height:440px;width:100%;overflow:hidden;position:relative}
+#lifted-maya .l-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+#lifted-maya .l-badge{
+  position:absolute;left:24px;bottom:24px;padding:10px 20px;border-radius:999px;
+  background:rgba(20,19,17,.85);color:var(--accent-peach);
+  font-family:"Red Hat Mono",monospace;font-size:26px;
+}
+#lifted-maya .l-body{padding:32px 34px}
+#lifted-maya .l-title{font-family:"Gelasio",serif;font-size:48px;color:var(--ink)}
+#lifted-maya .l-sub{margin-top:10px;font-size:30px;color:var(--ink-soft);line-height:1.35}
+
+#claim-1{
+  position:absolute;left:880px;top:370px;width:880px;z-index:16;
+  opacity:0;visibility:hidden;
+}
+.claim-text{
+  font-family:"Gelasio",Georgia,serif;font-size:94px;font-weight:500;
+  line-height:1.12;color:#FDF8F5;letter-spacing:-.02em;
+}
+.claim-text em{font-style:italic;color:var(--accent-peach)}
+
+/* ================= BEAT 4 & 6: DARK SESSION ROOM + VOICEORB ================= */
+#session-room{
+  position:absolute;inset:0;z-index:18;opacity:0;visibility:hidden;
+  padding:54px 86px;display:flex;flex-direction:column;justify-content:space-between;
+}
+.sr-header{
+  display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1.5px solid rgba(87,66,60,.55);padding-bottom:26px;
+}
+.sr-id{display:flex;align-items:center;gap:22px}
+.sr-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 20%;border:2px solid var(--accent-lit)}
+.sr-name{font-family:"Red Hat Mono",monospace;font-size:32px;letter-spacing:.18em;color:var(--accent-peach)}
+.sr-sub{font-family:"Red Hat Mono",monospace;font-size:28px;letter-spacing:.1em;color:#C4B2AC}
+.sr-clock-wrap{display:flex;align-items:center;gap:18px}
+.live-dot{width:14px;height:14px;border-radius:50%;background:var(--accent-lit)}
+#sr-timer{
+  font-family:"Red Hat Mono",monospace;font-size:32px;color:#FDF8F5;
+  font-variant-numeric:tabular-nums;min-width:5.5ch;text-align:right;
+}
+#mem-badge{
+  padding:10px 24px;border-radius:999px;border:1.5px solid rgba(125,209,250,.48);
+  background:rgba(0,92,122,.28);color:var(--teal-lit);
+  font-family:"Red Hat Mono",monospace;font-size:28px;letter-spacing:.06em;
+  opacity:0;
+}
+
+.sr-main{
+  display:grid;grid-template-columns:1fr 1.05fr;gap:76px;align-items:center;flex:1;
+}
+.orb-stage{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#voice-orb{position:relative;width:420px;height:420px;display:flex;align-items:center;justify-content:center}
+#orb-outer{
+  position:absolute;inset:0;border-radius:50%;
+  border:2px solid rgba(184,74,39,.42);background:radial-gradient(circle,rgba(184,74,39,.16),transparent 70%);
+}
+#orb-mid{
+  position:absolute;inset:48px;border-radius:50%;
+  border:2px dashed rgba(255,181,159,.48);
+}
+#orb-core{
+  position:relative;width:240px;height:240px;border-radius:50%;overflow:hidden;
+  border:3px solid var(--accent-peach);
+  box-shadow:0 0 65px rgba(184,74,39,.48);
+}
+#orb-core img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+#orb-status{
+  margin-top:34px;font-family:"Gelasio",serif;font-size:44px;color:#FDF8F5;
+}
+#orb-substatus{
+  margin-top:10px;font-family:"Red Hat Mono",monospace;font-size:28px;color:#B8A49E;
+}
+
+.sr-transcript{
+  background:rgba(28,27,25,.88);border:1.5px solid rgba(87,66,60,.6);
+  border-radius:24px;padding:38px 42px;display:flex;flex-direction:column;gap:28px;
+}
+.tr-head{
+  display:flex;justify-content:space-between;align-items:center;
+  border-bottom:1px solid rgba(87,66,60,.5);padding-bottom:18px;
+  font-family:"Red Hat Mono",monospace;font-size:28px;color:#DEC0B8;
+}
+.tr-turn{opacity:0}
+.tr-speaker{font-family:"Red Hat Mono",monospace;font-size:26px;letter-spacing:.08em;margin-bottom:10px}
+.tr-speaker.th{color:var(--accent-peach)}.tr-speaker.cl{color:#A68B83}
+.tr-text-th{font-size:32px;line-height:1.4;color:#DEC0B8}
+.tr-card-cl{
+  border-left:4px solid var(--accent-lit);background:#141311;
+  border-radius:0 14px 14px 0;padding:24px 28px;
+}
+.tr-text-cl{font-family:"Gelasio",serif;font-size:38px;line-height:1.38;color:#FDF8F5}
+
+#mem-chips{
+  display:flex;flex-wrap:wrap;gap:14px;opacity:0;
+}
+.mem-chip{
+  padding:12px 22px;border-radius:999px;
+  border:1.5px solid rgba(125,209,250,.4);background:rgba(0,92,122,.22);
+  color:#E6F6FE;font-family:"Red Hat Mono",monospace;font-size:26px;
+}
+
+/* ================= BEAT 5: 50/50 SPLIT MEMORY CONTINUITY ================= */
+#split-wrap{
+  position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;
+  z-index:20;opacity:0;visibility:hidden;
+}
+#split-left{
+  background:var(--bg-low);padding:90px 84px;display:flex;flex-direction:column;justify-content:center;gap:30px;
+  position:relative;border-right:2px solid var(--border);
+}
+#split-right{
+  background:linear-gradient(155deg,#7A2409 0%,#973311 45%,#B84A27 100%);
+  padding:90px 84px;display:flex;flex-direction:column;justify-content:center;
+}
+.s-node{
+  background:#FFFFFF;border:1.5px solid var(--border);border-radius:20px;
+  padding:28px 32px;box-shadow:0 16px 36px rgba(28,27,25,.08);
+  position:relative;opacity:0;
+}
+.s-node.active{border-color:var(--teal);box-shadow:0 22px 44px rgba(0,92,122,.16)}
+.s-tag{font-family:"Red Hat Mono",monospace;font-size:26px;color:var(--accent);letter-spacing:.08em}
+.s-node.active .s-tag{color:var(--teal)}
+.s-title{font-family:"Gelasio",serif;font-size:38px;color:var(--ink);margin-top:8px}
+.s-connector{
+  width:4px;height:44px;background:var(--teal);margin-left:44px;transform-origin:top center;transform:scaleY(0);
+}
+
+/* ================= BEAT 7: SESSION REVIEW & PDF EXPORT ================= */
+#review-stage{
+  position:absolute;inset:0;z-index:22;opacity:0;visibility:hidden;
+  padding:74px 96px;display:grid;grid-template-columns:0.85fr 1.15fr;gap:68px;align-items:center;
+}
+#claim-3 .claim-text{color:var(--ink)}
+#claim-3 .claim-text em{color:var(--accent)}
+#review-card{
+  background:#FFFFFF;border:1.5px solid var(--border);border-radius:26px;
+  box-shadow:0 40px 90px rgba(28,27,25,.14);overflow:hidden;position:relative;
+  opacity:0;
+}
+.rv-top{
+  background:var(--bg-low);border-bottom:1.5px solid var(--border);
+  padding:26px 34px;display:flex;align-items:center;justify-content:space-between;
+}
+.rv-title{font-family:"Gelasio",serif;font-size:36px;color:var(--ink)}
+#pdf-btn{
+  padding:12px 26px;border-radius:999px;border:2px solid var(--accent);
+  background:#FFFFFF;color:var(--accent);font-size:26px;font-weight:700;
+}
+.rv-body{padding:34px;display:flex;flex-direction:column;gap:26px}
+.score-row{display:flex;flex-direction:column;gap:10px}
+.score-label{display:flex;justify-content:space-between;font-size:28px;font-weight:700;color:var(--ink)}
+.score-val{font-family:"Red Hat Mono",monospace;color:var(--accent)}
+.score-track{height:16px;border-radius:999px;background:var(--bg-container);overflow:hidden}
+.score-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent-lit));width:0%}
+.score-fill.teal{background:linear-gradient(90deg,var(--teal),#0A84AB)}
+.rv-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px;
+}
+.rv-tag{
+  padding:9px 16px;border-radius:999px;
+  background:#EAF5F9;border:1.5px solid #9CD0E2;color:var(--teal);
+  font-family:"Red Hat Mono",monospace;font-size:20px;white-space:nowrap;
+}
+#pdf-toast{
+  padding:9px 16px;border-radius:12px;
+  background:var(--ink);color:#FDF8F5;font-family:"Red Hat Mono",monospace;font-size:20px;
+  box-shadow:0 12px 26px rgba(0,0,0,.2);opacity:0;white-space:nowrap;
+}
+#cursor-rv{
+  position:absolute;left:0;top:0;width:44px;height:44px;z-index:25;
+  pointer-events:none;opacity:0;filter:drop-shadow(0 6px 12px rgba(0,0,0,.25));
+}
+
+/* ================= BEAT 8: CLOSING WORDMARK ================= */
+#closing{
+  position:absolute;inset:0;z-index:26;opacity:0;visibility:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.close-rings{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+.c-ring{
+  position:absolute;left:50%;top:50%;border-radius:50%;
+  border:1.5px solid rgba(184,74,39,.34);transform:translate(-50%,-50%);
+}
+.c-ring.r1{width:380px;height:380px}
+.c-ring.r2{width:620px;height:620px;border-style:dashed;border-color:rgba(255,181,159,.26)}
+.c-ring.r3{width:920px;height:920px;border-color:rgba(184,74,39,.16)}
+#close-mark{
+  display:flex;align-items:center;gap:28px;position:relative;z-index:2;opacity:0;
+}
+.close-dot{width:30px;height:30px;border-radius:50%;background:var(--accent-lit);box-shadow:0 0 36px rgba(184,74,39,.75)}
+.close-title{font-family:"Gelasio",serif;font-size:122px;font-weight:500;color:#FDF8F5;letter-spacing:-.02em}
+#close-tag{
+  margin-top:26px;font-size:38px;color:#DEC0B8;font-weight:400;position:relative;z-index:2;opacity:0;
+}
+#close-url{
+  margin-top:24px;font-family:"Red Hat Mono",monospace;font-size:30px;color:var(--accent-peach);
+  letter-spacing:.05em;position:relative;z-index:2;opacity:0;
+}
+
+/* Developer scrub bar (?debug=1 only) */
+#ui{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%);
+  display:none;align-items:center;gap:14px;padding:11px 18px;border-radius:16px;
+  background:rgba(20,19,17,.92);border:1px solid rgba(222,192,184,.25);
+  font-size:14px;color:#DEC0B8;z-index:60;
+}
+#ui.on{display:flex}
+#ui button{background:#2B2A28;color:#FDF8F5;border:none;padding:8px 16px;border-radius:9px;font:inherit;cursor:pointer}
+#scrub{width:360px;accent-color:var(--accent-lit)}
+#clock{font-family:"Red Hat Mono",monospace;font-variant-numeric:tabular-nums;min-width:5.5ch;text-align:right}
+</style>
+</head>
+<body>
+
+<svg id="filters"><defs></defs></svg>
+
+<div id="stage">
+  <div id="world">
+    <!-- World Backgrounds -->
+    <div class="bg-layer" id="bg-cream">
+      <div class="blob blob-1"></div>
+      <div class="blob blob-2"></div>
+      <div class="blob blob-3"></div>
+    </div>
+    <div class="bg-layer" id="bg-terracotta">
+      <div class="tc-ring r1"></div>
+      <div class="tc-ring r2"></div>
+      <div class="tc-ring r3"></div>
+    </div>
+    <div class="bg-layer" id="bg-room">
+      <img id="room-photo" src="assets/hero-room.jpg" alt="">
+    </div>
+
+    <!-- BEAT 1: Opening -->
+    <div id="beat-open">
+      <div class="open-phrase" id="open-left">Every conversation</div>
+      <div id="open-stack">
+        <div class="stack-card" id="st-liam" style="transform:rotate(7deg) translate(22px,10px)">
+          <img src="assets/liam.jpg" alt="Liam">
+          <span class="stack-tag">LIAM</span>
+        </div>
+        <div class="stack-card" id="st-kabir" style="transform:rotate(-7deg) translate(-22px,8px)">
+          <img src="assets/kabir.jpg" alt="Kabir">
+          <span class="stack-tag">KABIR</span>
+        </div>
+        <div class="stack-card" id="st-maya">
+          <img src="assets/maya.jpg" alt="Maya">
+          <span class="stack-tag">MAYA</span>
+        </div>
+      </div>
+      <div class="open-phrase" id="open-right">begins <em>in the room</em></div>
+    </div>
+
+    <!-- BEAT 2: Practice Desk -->
+    <div id="desk-wrap">
+      <div id="desk-panel">
+        <div class="desk-bar">
+          <div class="brand-lock">
+            <span class="brand-dot"></span>
+            <span class="brand-name">In The Room</span>
+          </div>
+          <span class="desk-pill">Practice Desk · 4 Clients</span>
+        </div>
+        <div class="desk-body">
+          <div class="desk-heading">Choose a client to practise with</div>
+          <div class="client-grid">
+            <div class="c-card">
+              <div class="c-img"><img src="assets/anonymous.jpg" alt="Anonymous"></div>
+              <div class="c-meta">
+                <div class="c-name">Anonymous</div>
+                <div class="c-role">Minimal intake</div>
+                <div class="ui-lines"><div class="ui-line"></div><div class="ui-line w75"></div></div>
+                <div class="c-btn">Open profile</div>
+              </div>
+            </div>
+            <div class="c-card maya-card" id="maya-card">
+              <div class="c-img"><img src="assets/maya.jpg" alt="Maya"></div>
+              <div class="c-meta">
+                <div class="c-name">Maya</div>
+                <div class="c-role">36 · Chennai</div>
+                <div class="ui-lines"><div class="ui-line"></div><div class="ui-line w55"></div></div>
+                <div class="c-btn" id="maya-start-btn">Start Session<div id="btn-ripple"></div></div>
+              </div>
+            </div>
+            <div class="c-card">
+              <div class="c-img"><img src="assets/kabir.jpg" alt="Kabir"></div>
+              <div class="c-meta">
+                <div class="c-name">Kabir</div>
+                <div class="c-role">29 · Mumbai</div>
+                <div class="ui-lines"><div class="ui-line"></div><div class="ui-line w75"></div></div>
+                <div class="c-btn">Open profile</div>
+              </div>
+            </div>
+            <div class="c-card">
+              <div class="c-img"><img src="assets/liam.jpg" alt="Liam"></div>
+              <div class="c-meta">
+                <div class="c-name">Liam</div>
+                <div class="c-role">34 · Rishikesh</div>
+                <div class="ui-lines"><div class="ui-line"></div><div class="ui-line w55"></div></div>
+                <div class="c-btn">Open profile</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <svg id="cursor" viewBox="0 0 32 32">
+        <path d="M6 3 L26 16 L16 18 L21 28 L17 30 L12 20 L6 25 Z" fill="#1C1B19" stroke="#FFFFFF" stroke-width="2"/>
+      </svg>
+    </div>
+
+    <!-- BEAT 3: Lifted Maya Card + Claim 1 -->
+    <div id="lifted-maya">
+      <div class="l-photo">
+        <img src="assets/maya.jpg" alt="Maya">
+        <span class="l-badge">VOICE READY · CHENNAI</span>
+      </div>
+      <div class="l-body">
+        <div class="l-title">Maya · Session 01</div>
+        <div class="l-sub">Violinist &amp; music teacher · Caregiver exhaustion</div>
+      </div>
+    </div>
+    <div id="claim-1">
+      <div class="claim-text">
+        <span class="word-blur">Unscripted</span> <span class="word-blur">clients,</span><br>
+        <span class="word-blur"><em>real</em></span> <span class="word-blur"><em>hesitation</em></span>
+      </div>
+    </div>
+
+    <!-- BEAT 4 & 6: Session Room -->
+    <div id="session-room">
+      <div class="sr-header">
+        <div class="sr-id">
+          <img class="sr-avatar" src="assets/maya.jpg" alt="Maya">
+          <div>
+            <div class="sr-name">MAYA</div>
+            <div class="sr-sub" id="sr-session-label">SESSION 01 · LIVE VOICE</div>
+          </div>
+        </div>
+        <div id="mem-badge">3 MEMORIES LINKED</div>
+        <div class="sr-clock-wrap">
+          <span class="live-dot"></span>
+          <span id="sr-timer">02:14</span>
+        </div>
+      </div>
+
+      <div class="sr-main">
+        <div class="orb-stage">
+          <div id="voice-orb">
+            <div id="orb-outer"></div>
+            <div id="orb-mid"></div>
+            <div id="orb-core"><img src="assets/maya.jpg" alt="Maya"></div>
+          </div>
+          <div id="orb-status">Maya is speaking</div>
+          <div id="orb-substatus">Speak naturally anytime to respond</div>
+        </div>
+
+        <div class="sr-transcript">
+          <div class="tr-head">
+            <span>Live Transcript</span>
+            <span id="tr-turn-count">TURN 04</span>
+          </div>
+          <div class="tr-turn" id="tr-1">
+            <div class="tr-speaker th">YOU (THERAPIST)</div>
+            <div class="tr-text-th">What happens when you try to rest after teaching?</div>
+          </div>
+          <div class="tr-turn tr-card-cl" id="tr-2">
+            <div class="tr-speaker cl">MAYA</div>
+            <div class="tr-text-cl" id="maya-quote-1">I'm just... tired in a way sleep isn't fixing.</div>
+          </div>
+          <div id="mem-chips">
+            <span class="mem-chip">Caregiver fatigue</span>
+            <span class="mem-chip">Guilt saying no</span>
+            <span class="mem-chip">Stopped playing violin</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BEAT 5: 50/50 Split Continuity -->
+    <div id="split-wrap">
+      <div id="split-left">
+        <div class="s-node" id="node-s1">
+          <div class="s-tag">SESSION 01 · INTAKE</div>
+          <div class="s-title">Building comfort, noticing what she avoids</div>
+        </div>
+        <div class="s-connector" id="s-conn"></div>
+        <div class="s-node active" id="node-s2">
+          <div class="s-tag">SESSION 02 · DAYS LATER</div>
+          <div class="s-title">3 unresolved threads carried forward</div>
+        </div>
+      </div>
+      <div id="split-right">
+        <div id="claim-2">
+          <div class="claim-text">
+            <span class="word-blur">They</span> <span class="word-blur">remember</span><br>
+            <span class="word-blur"><em>what</em></span> <span class="word-blur"><em>you</em></span> <span class="word-blur"><em>said</em></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BEAT 7: Review & Export -->
+    <div id="review-stage">
+      <div id="claim-3">
+        <div class="claim-text" style="font-size:86px">
+          <span class="word-blur">Reflect</span> <span class="word-blur">after</span><br>
+          <span class="word-blur"><em>every</em></span> <span class="word-blur"><em>hour</em></span>
+        </div>
+      </div>
+      <div id="review-card">
+        <div class="rv-top">
+          <div class="rv-title">Session 02 Review · Maya</div>
+          <div id="pdf-btn">Export PDF</div>
+        </div>
+        <div class="rv-body">
+          <div class="score-row">
+            <div class="score-label"><span>Open-ended inquiry</span><span class="score-val" id="sc-v1">0%</span></div>
+            <div class="score-track"><div class="score-fill" id="sc-f1"></div></div>
+          </div>
+          <div class="score-row">
+            <div class="score-label"><span>Emotional reflection</span><span class="score-val" id="sc-v2">0%</span></div>
+            <div class="score-track"><div class="score-fill teal" id="sc-f2"></div></div>
+          </div>
+          <div class="score-row">
+            <div class="score-label"><span>Holding silence</span><span class="score-val" id="sc-v3">0%</span></div>
+            <div class="score-track"><div class="score-fill" id="sc-f3"></div></div>
+          </div>
+          <div class="rv-foot">
+            <div class="rv-tag">UNRESOLVED TOPIC · BOUNDARY GUILT</div>
+            <div id="pdf-toast">Saved: maya-session-02.pdf</div>
+          </div>
+        </div>
+        <svg id="cursor-rv" viewBox="0 0 32 32">
+          <path d="M6 3 L26 16 L16 18 L21 28 L17 30 L12 20 L6 25 Z" fill="#1C1B19" stroke="#FFFFFF" stroke-width="2"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- BEAT 8: Closing Wordmark -->
+    <div id="closing">
+      <div class="close-rings">
+        <div class="c-ring r1"></div>
+        <div class="c-ring r2"></div>
+        <div class="c-ring r3"></div>
+      </div>
+      <div id="close-mark">
+        <span class="close-dot"></span>
+        <span class="close-title">In The Room</span>
+      </div>
+      <div id="close-tag">Voice AI practice for early-career therapists</div>
+      <div id="close-url">in-the-room.welness.workers.dev</div>
+    </div>
+  </div>
+
+  <div id="grain"></div>
+  <div class="vignette"></div>
+</div>
+
+<div id="ui">
+  <button id="btn-play">Pause</button>
+  <button id="btn-restart">Restart</button>
+  <input id="scrub" type="range" min="0" max="1000" value="0">
+  <span id="clock">0.00s</span>
+</div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const defs=$('#filters defs'); let fc=0;
+
+function makeBlur(){
+  const id='mb'+(fc++), NS='http://www.w3.org/2000/svg';
+  const f=document.createElementNS(NS,'filter'); f.id=id;
+  f.setAttribute('x','-70%'); f.setAttribute('y','-70%');
+  f.setAttribute('width','240%'); f.setAttribute('height','240%');
+  const g=document.createElementNS(NS,'feGaussianBlur');
+  g.setAttribute('stdDeviation','0 0'); f.appendChild(g); defs.appendChild(f);
+  return {url:`url(#${id})`,node:g};
+}
+function blurTween(tl,targets,at,from,to,dur,{ease='power3.out',ax=1,ay=.08}={}){
+  const b=makeBlur(), o={v:from};
+  tl.set(targets,{filter:b.url},at);
+  tl.to(o,{v:to,duration:dur,ease,onUpdate(){
+    b.node.setAttribute('stdDeviation',`${(o.v*ax).toFixed(2)} ${(o.v*ay).toFixed(2)}`);
+  }},at);
+  tl.set(targets,{filter:'none'},at+dur);
+}
+const VERT={ax:.1,ay:1};
+
+function splitChars(el){
+  const out=[];
+  const walk=(node)=>{
+    if(node.nodeType===3){
+      const txt=node.textContent;
+      const frag=document.createDocumentFragment();
+      const parts=txt.split(/(\s+)/);
+      for(const part of parts){
+        if(!part) continue;
+        if(/^\s+$/.test(part)){
+          const sp=document.createElement('span'); sp.className='ch'; sp.innerHTML='&nbsp;';
+          frag.appendChild(sp); out.push(sp);
+        } else {
+          const wr=document.createElement('span'); wr.className='wd';
+          for(const c of part){
+            const s=document.createElement('span'); s.className='ch'; s.textContent=c;
+            wr.appendChild(s); out.push(s);
+          }
+          frag.appendChild(wr);
+        }
+      }
+      node.replaceWith(frag);
+    } else if(node.nodeType===1){
+      [...node.childNodes].forEach(walk);
+    }
+  };
+  [...el.childNodes].forEach(walk);
+  return out;
+}
+
+const inUp=(ch,el,at,{dur=.75,st=.02}={})=>{
+  tl.set(el,{opacity:1},at);
+  tl.fromTo(ch,{opacity:0,yPercent:55,scaleY:1.35},{opacity:1,yPercent:0,scaleY:1,duration:dur,ease:'power4.out',stagger:st,immediateRender:false},at);
+  blurTween(tl,el,at,24,0,dur,VERT);
+};
+const inDown=(ch,el,at,{dur=.75,st=.02}={})=>{
+  tl.set(el,{opacity:1},at);
+  tl.fromTo(ch,{opacity:0,yPercent:-55,scaleY:1.35},{opacity:1,yPercent:0,scaleY:1,duration:dur,ease:'power4.out',stagger:st,immediateRender:false},at);
+  blurTween(tl,el,at,24,0,dur,VERT);
+};
+const outUp=(ch,el,at,{dur=.38,st=.008}={})=>{
+  tl.to(ch,{opacity:0,yPercent:-60,duration:dur,ease:'power2.in',stagger:st},at);
+  blurTween(tl,el,at,0,34,dur+.08,{ease:'power2.in',...VERT});
+};
+const outDown=(ch,el,at,{dur=.38,st=.008}={})=>{
+  tl.to(ch,{opacity:0,yPercent:60,duration:dur,ease:'power2.in',stagger:st},at);
+  blurTween(tl,el,at,0,34,dur+.08,{ease:'power2.in',...VERT});
+};
+const wordsIn=(container,at,{dur=.62,st=.11}={})=>{
+  const words=$$('.word-blur',container);
+  tl.set(container,{autoAlpha:1},at);
+  tl.fromTo(words,
+    {opacity:0,y:28,filter:'blur(12px)'},
+    {opacity:1,y:0,filter:'blur(0px)',duration:dur,ease:'power3.out',stagger:st,immediateRender:false},at);
+};
+
+/* ============ DETERMINISTIC RENDER LOOP (pure function of t) ============ */
+const W=1920, H=1080;
+const CAM={s:1, fx:W/2, fy:H/2};
+const shot=(at,dur,s,fx,fy,ease='power2.inOut')=>tl.to(CAM,{s,fx,fy,duration:dur,ease},at);
+const world=$('#world');
+const grainEl=$('#grain');
+const blobs=$$('.blob');
+const orbOuter=$('#orb-outer'), orbMid=$('#orb-mid'), orbCore=$('#orb-core');
+const closeRings=$$('.c-ring');
+const srTimer=$('#sr-timer');
+
+function render(t){
+  // 1. Camera rig transform with subtle deterministic breathing
+  const breath=1 + 0.008*Math.sin(t*0.75);
+  const s=CAM.s * breath;
+  let tx=W/2 - CAM.fx*s, ty=H/2 - CAM.fy*s;
+  // Clamp world edges inside stage (overscan margin is 80px)
+  tx=Math.min(70*s, Math.max(W - (W+70)*s, tx));
+  ty=Math.min(70*s, Math.max(H - (H+70)*s, ty));
+  world.style.transform=`translate3d(${tx.toFixed(2)}px,${ty.toFixed(2)}px,0) scale(${s.toFixed(4)})`;
+
+  // 2. Stepped deterministic grain (12fps)
+  const k=Math.floor(t*12);
+  grainEl.style.transform=`translate(${(k*37)%60 - 30}px,${(k*61)%60 - 30}px)`;
+
+  // 3. Ambient cream blobs drift
+  blobs[0].style.transform=`translate(${(Math.sin(t*0.45)*55).toFixed(1)}px,${(Math.cos(t*0.35)*38).toFixed(1)}px)`;
+  blobs[1].style.transform=`translate(${(Math.cos(t*0.38)*-52).toFixed(1)}px,${(Math.sin(t*0.42)*40).toFixed(1)}px)`;
+  blobs[2].style.transform=`translate(${(Math.sin(t*0.5+1.2)*44).toFixed(1)}px,${(Math.cos(t*0.46)*-34).toFixed(1)}px)`;
+
+  // 4. VoiceOrb deterministic pulse (active speech in 10.6..15.5s & 20.0..22.8s)
+  const speaking1 = (t>=10.6 && t<=15.4) ? Math.max(0, Math.sin((t-10.6)*Math.PI/4.8)) : 0;
+  const speaking2 = (t>=20.0 && t<=22.8) ? Math.max(0, Math.sin((t-20.0)*Math.PI/2.8)) : 0;
+  const speechEnv = Math.max(speaking1, speaking2);
+  const voiceSyllables = Math.max(0, 0.5 + 0.35*Math.sin(t*9.2) + 0.25*Math.sin(t*14.7));
+  const amp = speechEnv * voiceSyllables;
+  const cScale = 1 + 0.02*Math.sin(t*1.6) + amp*0.14;
+  const mScale = 1 + 0.03*Math.sin(t*1.3+0.8) + amp*0.24;
+  const oScale = 1 + 0.04*Math.cos(t*1.1) + amp*0.34;
+  orbCore.style.transform=`scale(${cScale.toFixed(4)})`;
+  orbMid.style.transform=`scale(${mScale.toFixed(4)}) rotate(${(t*16).toFixed(1)}deg)`;
+  orbOuter.style.transform=`scale(${oScale.toFixed(4)})`;
+  orbOuter.style.opacity=(0.38 + amp*0.55).toFixed(3);
+
+  // 5. Session Room elapsed timer (tabular-nums)
+  const sec = (t < 19.3) ? (134 + Math.floor(Math.max(0, t-10.2))) : (14 + Math.floor(Math.max(0, t-19.3)));
+  const mm = String(Math.floor(sec/60)).padStart(2,'0');
+  const ss = String(sec%60).padStart(2,'0');
+  srTimer.textContent = `${mm}:${ss}`;
+
+  // 6. Closing concentric rings
+  closeRings.forEach((r,idx)=>{
+    const sc = 1 + 0.045*Math.sin(t*0.9 - idx*0.7);
+    r.style.transform=`translate(-50%,-50%) scale(${sc.toFixed(4)}) rotate(${(t*(idx===1?-6:4)).toFixed(1)}deg)`;
+  });
+}
+
+/* ============ TIMELINE ============ */
+const Q=new URLSearchParams(location.search);
+const DURATION=30.0;
+const tl=gsap.timeline({paused:true});
+
+const chOpenL=splitChars($('#open-left'));
+const chOpenR=splitChars($('#open-right'));
+
+// Reset initial visibility state at t=0 for clean loops
+tl.set('#bg-cream',{autoAlpha:1},0);
+tl.set(['#bg-terracotta','#bg-room','#desk-wrap','#lifted-maya','#claim-1','#session-room','#split-wrap','#review-stage','#closing'],{autoAlpha:0},0);
+tl.set('#beat-open',{autoAlpha:1},0);
+tl.set(CAM,{s:1,fx:W/2,fy:H/2},0);
+
+const centerIn=(el,root)=>{
+  let x=el.offsetWidth*0.55, y=el.offsetHeight*0.58, n=el;
+  while(n && n!==root){ x+=n.offsetLeft; y+=n.offsetTop; n=n.offsetParent; }
+  return {x,y};
+};
+const deskBtnPos=centerIn($('#maya-start-btn'), $('#desk-wrap'));
+const pdfBtnPos=centerIn($('#pdf-btn'), $('#review-card'));
+
+// ---- BEAT 1: Opening (0.00 - 3.20s) ----
+inUp(chOpenL,$('#open-left'),0.15,{dur:.75,st:.018});
+inDown(chOpenR,$('#open-right'),0.28,{dur:.75,st:.018});
+tl.fromTo('#open-stack',{opacity:0,scale:.82,y:36},{opacity:1,scale:1,y:0,duration:.8,ease:'back.out(1.5)',immediateRender:false},0.22);
+tl.to('#st-kabir',{x:-34,y:10,rotation:-9,duration:1.05,ease:'power2.out'},0.45);
+tl.to('#st-liam',{x:34,y:12,rotation:9,duration:1.05,ease:'power2.out'},0.45);
+// Punch zoom into client cards, then open out into Practice Desk
+shot(1.78, 0.48, 1.54, W/2, H/2, 'power2.in');
+outUp(chOpenL,$('#open-left'),1.98,{dur:.35});
+outDown(chOpenR,$('#open-right'),1.98,{dur:.35});
+tl.to('#open-stack',{opacity:0,scale:1.25,duration:.38,ease:'power2.in'},2.12);
+tl.set('#beat-open',{autoAlpha:0},2.60);
+
+// ---- BEAT 2: Practice Desk (2.45 - 6.80s) ----
+shot(2.45, 0.75, 1.0, W/2, H/2, 'power3.out');
+tl.set('#desk-wrap',{autoAlpha:1},2.45);
+tl.fromTo('#desk-panel',{opacity:0,y:90,rotateX:10},{opacity:1,y:0,rotateX:0,duration:.85,ease:'power3.out',immediateRender:false},2.45);
+tl.fromTo('.c-card',{opacity:0,y:30},{opacity:1,y:0,duration:.55,stagger:.09,ease:'power3.out',immediateRender:false},2.75);
+// Cursor glides dead-center onto Maya's Start Session button & camera moves closer
+tl.fromTo('#cursor',{opacity:0,x:deskBtnPos.x+320,y:deskBtnPos.y+180},{opacity:1,x:deskBtnPos.x,y:deskBtnPos.y,duration:.85,ease:'power2.inOut',immediateRender:false},3.75);
+shot(3.85, 0.85, 1.26, 840, 560, 'power2.inOut');
+// Click feels real at 4.85s
+tl.to('#maya-start-btn',{scale:.91,duration:.12,ease:'power2.in'},4.85);
+tl.to('#maya-start-btn',{scale:1,duration:.22,ease:'back.out(2)'},4.97);
+tl.fromTo('#btn-ripple',{opacity:.9,scale:1},{opacity:0,scale:1.65,duration:.45,ease:'power2.out',immediateRender:false},4.95);
+
+// ---- BEAT 3: Maya Card Lifts + Terracotta Claim 1 (5.35 - 10.20s) ----
+shot(5.35, 0.95, 1.0, W/2, H/2, 'power3.inOut');
+tl.to('#desk-panel',{opacity:.08,scale:.95,duration:.65,ease:'power2.inOut'},5.35);
+tl.to('#cursor',{opacity:0,duration:.25},5.35);
+tl.set('#desk-wrap',{autoAlpha:0},6.1);
+
+tl.set('#bg-terracotta',{autoAlpha:1},5.45);
+tl.fromTo('#bg-terracotta',{clipPath:'inset(100% 0% 0% 0%)'},{clipPath:'inset(0% 0% 0% 0%)',duration:.75,ease:'power3.inOut',immediateRender:false},5.45);
+tl.set('#lifted-maya',{autoAlpha:1},5.45);
+tl.fromTo('#lifted-maya',{opacity:0,x:140,y:90,scale:.76},{opacity:1,x:0,y:0,scale:1,duration:.85,ease:'power3.out',immediateRender:false},5.45);
+
+wordsIn($('#claim-1'), 6.25, {dur:.65,st:.14});
+shot(7.10, 2.20, 1.05, 1020, 520, 'sine.inOut');
+
+// ---- BEAT 4: Dark Session Room + VoiceOrb (9.60 - 15.80s) ----
+tl.to('#lifted-maya',{x:-120,opacity:0,duration:.45,ease:'power2.in'},9.55);
+tl.to('#claim-1',{opacity:0,y:-30,duration:.4,ease:'power2.in'},9.55);
+tl.set(['#lifted-maya','#claim-1','#bg-terracotta'],{autoAlpha:0},10.05);
+
+shot(9.55, 0.55, 1.45, W/2, H/2, 'power2.in');
+tl.set('#bg-room',{autoAlpha:1},10.0);
+tl.fromTo('#bg-room',{opacity:0},{opacity:1,duration:.5,immediateRender:false},10.0);
+shot(10.05, 0.85, 1.0, W/2, H/2, 'power3.out');
+
+tl.set('#session-room',{autoAlpha:1},10.05);
+tl.fromTo('#session-room',{opacity:0},{opacity:1,duration:.45,immediateRender:false},10.05);
+tl.fromTo('#voice-orb',{scale:.72,opacity:0},{scale:1,opacity:1,duration:.8,ease:'back.out(1.4)',immediateRender:false},10.2);
+
+tl.set('#tr-1',{display:'block'},0);
+tl.fromTo('#tr-1',{opacity:0,y:24},{opacity:1,y:0,duration:.6,ease:'power3.out',immediateRender:false},11.15);
+tl.fromTo('#tr-2',{opacity:0,y:28},{opacity:1,y:0,duration:.7,ease:'power3.out',immediateRender:false},12.15);
+// Subtle shot focus without clipping top Session Room header
+shot(12.60, 1.15, 1.05, 985, 540, 'power2.inOut');
+
+// ---- BEAT 5: 50/50 Split Memory Continuity (15.50 - 19.60s) ----
+shot(15.35, 0.75, 1.0, W/2, H/2, 'power2.inOut');
+tl.set('#split-wrap',{autoAlpha:1},15.45);
+tl.fromTo('#split-left',{xPercent:-100},{xPercent:0,duration:.7,ease:'power3.inOut',immediateRender:false},15.45);
+tl.fromTo('#split-right',{xPercent:100},{xPercent:0,duration:.7,ease:'power3.inOut',immediateRender:false},15.45);
+tl.set('#session-room',{autoAlpha:0},16.15);
+
+tl.fromTo('#node-s1',{opacity:0,y:34},{opacity:1,y:0,duration:.55,ease:'power3.out',immediateRender:false},16.15);
+tl.to('#s-conn',{scaleY:1,duration:.42,ease:'power2.out'},16.65);
+tl.fromTo('#node-s2',{opacity:0,y:34},{opacity:1,y:0,duration:.6,ease:'power3.out',immediateRender:false},16.95);
+wordsIn($('#claim-2'), 16.35, {dur:.6,st:.11});
+
+// Split closes toward Session 02
+tl.to('#split-left',{xPercent:-100,duration:.65,ease:'power3.inOut'},19.05);
+tl.to('#split-right',{xPercent:100,duration:.65,ease:'power3.inOut'},19.05);
+tl.set('#split-wrap',{autoAlpha:0},19.75);
+
+// ---- BEAT 6: Session 02 Return + 3 Memories Linked (19.15 - 23.00s) ----
+tl.set('#session-room',{autoAlpha:1},19.15);
+tl.set('#tr-1',{display:'none',opacity:0},19.15);
+tl.fromTo('#mem-badge',{opacity:0,scale:.85},{opacity:1,scale:1,duration:.55,ease:'back.out(1.7)',immediateRender:false},19.55);
+tl.fromTo('#mem-chips',{opacity:0,y:24},{opacity:1,y:0,duration:.6,ease:'power3.out',immediateRender:false},19.95);
+shot(19.60, 1.40, 1.03, W/2, H/2, 'power2.out');
+
+// ---- BEAT 7: Review & PDF Export (22.70 - 26.50s) ----
+tl.set('#bg-cream',{autoAlpha:1},22.65);
+tl.set('#review-stage',{autoAlpha:1},22.7);
+tl.fromTo('#review-stage',{y:1080},{y:0,duration:.78,ease:'power3.out',immediateRender:false},22.7);
+tl.to('#session-room',{y:-220,opacity:0,duration:.65,ease:'power2.in'},22.7);
+tl.set(['#session-room','#bg-room'],{autoAlpha:0},23.4);
+
+wordsIn($('#claim-3'), 23.20, {dur:.58,st:.12});
+tl.fromTo('#review-card',{opacity:0,y:44},{opacity:1,y:0,duration:.65,ease:'power3.out',immediateRender:false},23.35);
+
+// Deterministic scorecard bars + numbers
+const bars=[
+  {f:'#sc-f1',v:'#sc-v1',target:84},
+  {f:'#sc-f2',v:'#sc-v2',target:78},
+  {f:'#sc-f3',v:'#sc-v3',target:90},
+];
+bars.forEach((b,i)=>{
+  const obj={n:0};
+  tl.to(b.f,{width:b.target+'%',duration:.85,ease:'power3.out'},23.65+i*0.14);
+  tl.to(obj,{n:b.target,duration:.85,ease:'power3.out',onUpdate(){
+    $(b.v).textContent=Math.round(obj.n)+'%';
+  }},23.65+i*0.14);
+});
+
+tl.fromTo('#cursor-rv',{opacity:0,x:pdfBtnPos.x-220,y:pdfBtnPos.y+260},{opacity:1,x:pdfBtnPos.x,y:pdfBtnPos.y,duration:.7,ease:'power2.inOut',immediateRender:false},24.55);
+tl.to('#pdf-btn',{scale:.92,duration:.11,ease:'power2.in'},25.30);
+tl.to('#pdf-btn',{scale:1,duration:.2,ease:'back.out(2)'},25.41);
+tl.fromTo('#pdf-toast',{opacity:0,y:20},{opacity:1,y:0,duration:.42,ease:'power3.out',immediateRender:false},25.48);
+
+// ---- BEAT 8: Closing Wordmark (26.25 - 30.00s) ----
+tl.to('#review-stage',{opacity:0,scale:.95,duration:.5,ease:'power2.in'},26.20);
+tl.set('#review-stage',{autoAlpha:0},26.75);
+tl.set('#bg-room',{autoAlpha:1},26.25);
+tl.fromTo('#bg-room',{opacity:0},{opacity:1,duration:.65,immediateRender:false},26.25);
+tl.set('#closing',{autoAlpha:1},26.35);
+tl.fromTo('#close-mark',{opacity:0,scale:1.15,filter:'blur(16px)'},{opacity:1,scale:1,filter:'blur(0px)',duration:.95,ease:'power3.out',immediateRender:false},26.45);
+tl.fromTo('#close-tag',{opacity:0,y:22},{opacity:1,y:0,duration:.7,ease:'power3.out',immediateRender:false},27.15);
+tl.fromTo('#close-url',{opacity:0,y:16},{opacity:1,y:0,duration:.65,ease:'power3.out',immediateRender:false},27.55);
+shot(26.50, 3.40, 1.06, W/2, H/2, 'sine.inOut');
+
+tl.to({},{duration:.01},DURATION);
+
+/* ============ STAGE FIT, LOOP, SCRUB & EXPORT API ============ */
+const stage=$('#stage');
+const fit=()=>{
+  const s=Math.min(innerWidth/1920,innerHeight/1080);
+  stage.style.transform=`translate(-50%,-50%) scale(${s})`;
+};
+addEventListener('resize',fit); fit();
+
+const clock=$('#clock'), scrub=$('#scrub'), btn=$('#btn-play');
+let scrubbing=false;
+(function frame(){
+  const t=tl.time();
+  // Ensure deterministic session text state even when scrubbing backward
+  if(t>=19.15){
+    $('#sr-session-label').textContent='SESSION 02 · RETURNING CLIENT';
+    $('#tr-turn-count').textContent='TURN 01';
+    $('#maya-quote-1').textContent="It's been a busy week with my students, as always.";
+  } else {
+    $('#sr-session-label').textContent='SESSION 01 · LIVE VOICE';
+    $('#tr-turn-count').textContent='TURN 04';
+    $('#maya-quote-1').textContent="I'm just... tired in a way sleep isn't fixing.";
+  }
+  render(t);
+  clock.textContent=t.toFixed(2)+'s';
+  if(!scrubbing) scrub.value=String(t/DURATION*1000);
+  requestAnimationFrame(frame);
+})();
+
+const toggle=()=>{
+  if(tl.paused()||tl.progress()>=1){
+    if(tl.progress()>=1) tl.progress(0);
+    tl.play(); btn.textContent='Pause';
+  } else { tl.pause(); btn.textContent='Play'; }
+};
+btn.onclick=toggle;
+$('#btn-restart').onclick=()=>{tl.pause(0);tl.play();btn.textContent='Pause';};
+scrub.addEventListener('pointerdown',()=>{scrubbing=true;tl.pause();btn.textContent='Play';});
+addEventListener('pointerup',()=>scrubbing=false);
+scrub.addEventListener('input',()=>{tl.pause();tl.time(scrub.value/1000*DURATION);});
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();toggle();}
+  if(/^[rR]$/.test(e.key)){tl.pause(0);tl.play();}
+  if(/^[hH]$/.test(e.key)) $('#ui').classList.toggle('on');
+});
+if(Q.has('debug')) $('#ui').classList.add('on');
+tl.eventCallback('onComplete',()=>{tl.play(0);});
+
+const seek=t=>{
+  tl.pause();
+  tl.time(t,false);
+  if(gsap.ticker.tick) gsap.ticker.tick();
+  if(t>=19.15){
+    $('#sr-session-label').textContent='SESSION 02 · RETURNING CLIENT';
+    $('#tr-turn-count').textContent='TURN 01';
+    $('#maya-quote-1').textContent="It's been a busy week with my students, as always.";
+  } else {
+    $('#sr-session-label').textContent='SESSION 01 · LIVE VOICE';
+    $('#tr-turn-count').textContent='TURN 04';
+    $('#maya-quote-1').textContent="I'm just... tired in a way sleep isn't fixing.";
+  }
+  render(t);
+};
+window.OPENER={tl,DURATION,W,H,seek,ready:false};
+document.fonts.ready.then(()=>{
+  window.OPENER.ready=true;
+  if(!Q.has('clean')) tl.play(0);
+});
+</script>
+</body>
+</html>

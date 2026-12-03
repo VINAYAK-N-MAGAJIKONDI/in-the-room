@@ -10,6 +10,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { BRAND } from '../../shared/brand';
 import type { ClientSummaryCard, PublicAppConfig, TherapistProfile } from '../../shared/types';
 import { OnboardingModal } from '../components/OnboardingModal';
 import { ParallaxFrame, RevealBlock } from '../components/ParallaxFrame';
@@ -342,7 +343,7 @@ export function PracticeDesk({
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[#B84A27]" aria-hidden="true" />
             <span className="font-serif-editorial text-lg tracking-tight text-[#E6E2DE] sm:text-xl">
-              In The Room
+              {BRAND.name}
             </span>
           </div>
 
@@ -418,7 +419,7 @@ export function PracticeDesk({
             {/* Left: Expressive Headline & Restrained CTA */}
             <div className="lg:col-span-7">
               <p className="font-mono-editorial mb-2.5 text-xs uppercase tracking-widest text-[#FFB59F] drop-shadow-[0_1px_6px_rgba(20,19,17,0.85)]">
-                In The Room
+                {BRAND.name} · Voice, Text &amp; Supervision
               </p>
               <h1 className="font-serif-editorial text-4xl leading-[1.08] tracking-tight text-[#FDF8F5] drop-shadow-[0_2px_12px_rgba(20,19,17,0.85)] xl:text-5xl">
                 Every conversation begins in the room.

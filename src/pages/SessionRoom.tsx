@@ -1,5 +1,6 @@
 import { AlertTriangle, FileText, Link2, Mic, MicOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { BRAND } from '../../shared/brand';
 import type {
   ClientProfile,
   LatencySample,
@@ -51,12 +52,30 @@ export function SessionRoom({
   const speechEndTimestampRef = useRef<number | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
 
+  const maxDurationSec = session.maxDurationSeconds || 3600;
+  const deadlineMs = session.hardDeadlineAt
+    ? Date.parse(session.hardDeadlineAt)
+    : (Date.parse(session.startedAt) || Date.now()) + maxDurationSec * 1000;
+  const [remainingSec, setRemainingSec] = useState(() =>
+    Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000))
+  );
+  const autoEndedRef = useRef(false);
+
   useEffect(() => {
+    const startMs = Date.parse(session.startedAt) || Date.now();
     const timer = window.setInterval(() => {
-      setElapsedSec((prev) => prev + 1);
+      const now = Date.now();
+      setElapsedSec(Math.max(0, Math.floor((now - startMs) / 1000)));
+      const rem = Math.max(0, Math.ceil((deadlineMs - now) / 1000));
+      setRemainingSec(rem);
+      if (rem <= 0 && !autoEndedRef.current) {
+        autoEndedRef.current = true;
+        void handleEndSession('time_limit');
+      }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.id, deadlineMs]);
 
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -285,6 +304,11 @@ export function SessionRoom({
             } else if (msg.type === 'ConversationText' && msg.content) {
               const speaker = msg.role === 'user' ? 'therapist' : 'client';
               appendUniqueTranscript(speaker, msg.content);
+            } else if (msg.type === 'SessionTimeLimit') {
+              if (!autoEndedRef.current) {
+                autoEndedRef.current = true;
+                void handleEndSession('time_limit');
+              }
             } else if (msg.type === 'Error') {
               setRoomState('error');
               setErrorMsg(msg.description || 'Live voice session error.');
@@ -343,14 +367,23 @@ export function SessionRoom({
     }
   }
 
-  async function handleEndSession() {
+  async function handleEndSession(terminatedReason?: string) {
     if (ending) return;
     setEnding(true);
     try {
-      dgWsRef.current?.close(1000, 'Session ended');
+      for (const src of activeSourcesRef.current) {
+        try {
+          src.stop();
+        } catch {
+          // ignore
+        }
+      }
+      activeSourcesRef.current = [];
+      clientAmplitudeRef.current = 0;
+      dgWsRef.current?.close(1000, terminatedReason === 'time_limit' ? 'Time limit reached' : 'Session ended');
       micStreamRef.current?.getTracks().forEach((t) => t.stop());
       const summary = summarizeLatency(latencySamples);
-      await endSession(session.id, elapsedSec, summary);
+      await endSession(session.id, elapsedSec, summary, terminatedReason || null);
       void processSessionMemory(session.id).catch(() => {});
       onSessionEnded(session.id);
     } catch (err) {
@@ -361,6 +394,8 @@ export function SessionRoom({
 
   const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
   const secs = String(elapsedSec % 60).padStart(2, '0');
+  const remMins = String(Math.floor(remainingSec / 60)).padStart(2, '0');
+  const remSecs = String(remainingSec % 60).padStart(2, '0');
   const latencySummary = summarizeLatency(latencySamples);
 
   const orbState: VoiceOrbState =
@@ -395,27 +430,51 @@ export function SessionRoom({
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="h-2 w-2 shrink-0 rounded-full bg-[#B84A27]" aria-hidden="true" />
           <span className="font-serif-editorial truncate text-base text-[#E6E2DE] sm:text-lg">
-            In The Room
+            {BRAND.name}
           </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
-          <div className="flex items-center gap-1.5 rounded-full border border-[#57423C]/70 bg-[#1C1B19] px-3 py-1">
+          <div
+            title="Elapsed / Remaining (60-minute hard limit)"
+            className={`flex items-center gap-1.5 rounded-full border px-3 py-1 ${
+              remainingSec <= 60
+                ? 'border-[#FFB4AB] bg-[#93000A]/50 text-[#FFB4AB]'
+                : remainingSec <= 300
+                  ? 'border-[#FFB59F]/60 bg-[#3B1F16] text-[#FFB59F]'
+                  : 'border-[#57423C]/70 bg-[#1C1B19] text-[#E6E2DE]'
+            }`}
+          >
             <span className="h-1.5 w-1.5 rounded-full bg-[#B84A27]" aria-hidden="true" />
-            <span className="font-mono-editorial text-xs tabular-nums text-[#E6E2DE]">
-              {mins}:{secs}
+            <span className="font-mono-editorial text-xs tabular-nums">
+              {mins}:{secs} <span className="hidden opacity-70 sm:inline">/ {remMins}:{remSecs} left</span>
             </span>
           </div>
           <button
             type="button"
             disabled={ending}
-            onClick={handleEndSession}
+            onClick={() => void handleEndSession()}
             className="rounded-full bg-[#B84A27] px-3.5 py-1.5 text-xs font-bold text-[#FFECE7] transition-colors hover:bg-[#973311] disabled:opacity-60 sm:px-5 sm:py-2"
           >
             {ending ? 'Saving...' : 'End session'}
           </button>
         </div>
       </header>
+
+      {remainingSec <= 300 && remainingSec > 0 && (
+        <div
+          role="status"
+          className={`border-b px-4 py-2 text-center text-xs font-bold ${
+            remainingSec <= 60
+              ? 'border-[#FFB4AB]/40 bg-[#93000A]/70 text-[#FFDAD6]'
+              : 'border-[#FFB59F]/30 bg-[#3B1F16] text-[#FFB59F]'
+          }`}
+        >
+          {remainingSec <= 60
+            ? `Final minute remaining (${remSecs}s) — voice session will automatically end at the 60-minute limit.`
+            : `${Math.ceil(remainingSec / 60)} minutes remaining in this 60-minute voice session — begin wrapping up.`}
+        </div>
+      )}
 
       <main className={`grid flex-1 grid-cols-1 ${showTranscript ? 'lg:grid-cols-12' : ''}`}>
         <section

@@ -16,7 +16,9 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@ai-sdk/gateway": "^3.0.247",
     "@vapi-ai/web": "^2.7.1",
+    "ai": "^6.0.342",
     "hono": "^4.13.23",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.83.0",

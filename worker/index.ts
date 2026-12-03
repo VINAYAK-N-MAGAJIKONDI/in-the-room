@@ -1,24 +1,60 @@
 import { Hono } from 'hono';
 import { CLIENTS, CLIENT_LIST, getPublicClientProfile } from '../shared/clients';
 import type {
+  AiEvaluation,
   ClientMemoryItem,
   ClientSummaryCard,
+  CompetencyScoreDetail,
   LatencySummary,
   SessionDetail,
+  SessionLifecycleStatus,
   SessionMode,
+  SessionModality,
   SessionRecord,
   SessionScorecard,
   SessionSummary,
+  SupervisorFeedbackEntry,
+  SupervisorReview,
   TherapistProfile,
   TranscriptMessage,
 } from '../shared/types';
+import {
+  AI_GATEWAY_CHAT_MODEL,
+  GatewayConfigError,
+  streamTextSessionReply,
+} from './aiGateway';
+import {
+  buildClearCookieHeader,
+  buildSessionCookieHeader,
+  canAccessSessionRecord,
+  createNotification,
+  deterministicUuidFromKey,
+  hashPassword,
+  mapUserRow,
+  recordAuditLog,
+  resolveAuthenticatedUser,
+  signSessionToken,
+  verifyPassword,
+} from './auth';
 import { synthesizeFluxWithDeepgram, transcribeWithDeepgram } from './deepgram';
+import {
+  generateStructuredEvaluation,
+  getTherapistPerformanceData,
+  saveEvaluationAndUpdatePerformance,
+} from './evaluation';
 import { generateClientReplyWithGemini, generateScorecardWithGemini } from './gemini';
 import { buildSessionContext, extractSessionMemory } from './memory';
+import { adminRoutes } from './routes/admin';
+import { perceptionRoutes } from './routes/perception';
+import { supervisorRoutes } from './routes/supervisor';
 import type { Env } from './types';
+
+export const VOICE_MAX_DURATION_SECONDS = 3600; // Hard 60-minute limit
+export const TEXT_MAX_DURATION_SECONDS = 5400; // 90-minute default for text sessions
 
 type AppVariables = {
   workspaceId: string;
+  user: TherapistProfile | null;
 };
 
 const app = new Hono<{ Bindings: Env; Variables: AppVariables }>();
@@ -30,8 +66,10 @@ async function ensureClientsSeeded(db: D1Database): Promise<void> {
   for (const client of CLIENT_LIST) {
     await db
       .prepare(
-        `INSERT OR IGNORE INTO clients (id, name, age, location, occupation, presenting_concern, profile_json, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT OR IGNORE INTO clients (
+           id, name, age, location, occupation, presenting_concern, profile_json,
+           communication_style, preferred_modality, difficulty_level, is_active, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
       )
       .bind(
         client.id,
@@ -41,90 +79,66 @@ async function ensureClientsSeeded(db: D1Database): Promise<void> {
         client.occupation,
         client.presentingConcern,
         JSON.stringify(getPublicClientProfile(client)),
+        client.communicationStyle,
+        client.preferredModality,
+        client.difficultyLevel,
         now
       )
       .run();
   }
 }
 
-async function deterministicUuidFromKey(input: string): Promise<string> {
-  const data = new TextEncoder().encode(`in-the-room:${input}`);
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
-  hash[6] = (hash[6] & 0x0f) | 0x40;
-  hash[8] = (hash[8] & 0x3f) | 0x80;
-  const hex = Array.from(hash.slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+function isHttpsRequest(c: { req: { url: string; header: (name: string) => string | undefined } }): boolean {
+  return c.req.url.startsWith('https://') || c.req.header('x-forwarded-proto') === 'https';
 }
 
-async function hashPassword(password: string, existingSalt?: string): Promise<string> {
-  const salt =
-    existingSalt ||
-    Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
-      b.toString(16).padStart(2, '0')
-    ).join('');
-  const keyMaterial = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(password),
-    'PBKDF2',
-    false,
-    ['deriveBits']
-  );
-  const bits = await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      salt: new TextEncoder().encode(salt),
-      iterations: 100000,
-      hash: 'SHA-256',
-    },
-    keyMaterial,
-    256
-  );
-  const hashHex = Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, '0')).join('');
-  return `${salt}:${hashHex}`;
-}
-
-async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  const [salt] = stored.split(':');
-  if (!salt) return false;
-  const candidate = await hashPassword(password, salt);
-  if (candidate.length !== stored.length) return false;
-  const a = new TextEncoder().encode(candidate);
-  const b = new TextEncoder().encode(stored);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a[i] ^ b[i];
-  }
-  return diff === 0;
-}
-
-// Security headers for all API responses
+// Security headers & CORS
 app.use('/api/*', async (c, next) => {
+  const origin = c.req.header('Origin');
+  const allowedOrigin = c.env.APP_ORIGIN?.trim();
+  if (c.req.method === 'OPTIONS') {
+    const res = new Response(null, { status: 204 });
+    if (origin && (!allowedOrigin || origin === allowedOrigin)) {
+      res.headers.set('Access-Control-Allow-Origin', origin);
+      res.headers.set('Access-Control-Allow-Credentials', 'true');
+      res.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Workspace-Id');
+      res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    }
+    return res;
+  }
+
   await next();
   if (c.res.status !== 101) {
     c.res.headers.set('X-Content-Type-Options', 'nosniff');
     c.res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
     c.res.headers.set('X-Frame-Options', 'DENY');
+    if (origin && (!allowedOrigin || origin === allowedOrigin)) {
+      c.res.headers.set('Access-Control-Allow-Origin', origin);
+      c.res.headers.set('Access-Control-Allow-Credentials', 'true');
+    }
   }
 });
 
-// Workspace isolation middleware for all /api/* routes except public/auth endpoints
+// Auth & workspace resolution middleware
 app.use('/api/*', async (c, next) => {
+  const user = await resolveAuthenticatedUser(c);
+  c.set('user', user);
+
   const p = c.req.path;
-  if (
-    p === '/api/config' ||
-    p === '/api/health' ||
-    p.startsWith('/api/auth/')
-  ) {
+  if (p === '/api/config' || p === '/api/health' || p.startsWith('/api/auth/')) {
+    if (user) c.set('workspaceId', user.id);
     return next();
   }
 
-  const workspaceId = (
+  const headerWs = (
     c.req.header('X-Workspace-Id') ||
     c.req.query('workspaceId') ||
     ''
   ).trim();
+  const workspaceId = user ? user.id : headerWs;
+
   if (!workspaceId || !UUID_RE.test(workspaceId)) {
-    return c.json({ error: 'Valid X-Workspace-Id header (UUID) is required.' }, 400);
+    return c.json({ error: 'Valid session or X-Workspace-Id header (UUID) is required.' }, 401);
   }
 
   const now = new Date().toISOString();
@@ -144,30 +158,99 @@ app.get('/api/health', (c) => {
   return c.json({ ok: true, timestamp: new Date().toISOString() });
 });
 
-app.get('/api/config', (c) => {
+app.get('/api/config', async (c) => {
+  const adminRow = await c.env.DB.prepare(
+    `SELECT id FROM therapists WHERE role = 'admin' LIMIT 1`
+  ).first<{ id: string }>();
+
   return c.json({
     deepgramConfigured: Boolean(c.env.DEEPGRAM_API_KEY?.trim()),
+    aiGatewayConfigured: Boolean(c.env.AI_GATEWAY_API_KEY?.trim()),
+    chatModelId: AI_GATEWAY_CHAT_MODEL,
     googleClientId: c.env.GOOGLE_CLIENT_ID?.trim() || null,
     geminiConfigured: Boolean(c.env.GEMINI_API_KEY?.trim()),
-    voices: {
-      anonymous: {
-        provider: 'deepgram',
-        voiceId: CLIENTS.anonymous.voice.vapiVoiceId,
-      },
-      maya: {
-        provider: 'deepgram',
-        voiceId: CLIENTS.maya.voice.vapiVoiceId,
-      },
-      kabir: {
-        provider: 'deepgram',
-        voiceId: CLIENTS.kabir.voice.vapiVoiceId,
-      },
-      liam: {
-        provider: 'deepgram',
-        voiceId: CLIENTS.liam.voice.vapiVoiceId,
-      },
-    },
+    voiceMaxDurationSeconds: VOICE_MAX_DURATION_SECONDS,
+    textMaxDurationSeconds: TEXT_MAX_DURATION_SECONDS,
+    hasAdminAccount: Boolean(adminRow),
+    voices: Object.fromEntries(
+      CLIENT_LIST.map((cl) => [
+        cl.id,
+        { provider: cl.voice.vapiProvider, voiceId: cl.voice.vapiVoiceId },
+      ])
+    ),
   });
+});
+
+// ============================================================================
+// AUTHENTICATION ENDPOINTS (Signed HttpOnly Cookie + Bearer Token)
+// ============================================================================
+
+app.get('/api/auth/me', (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ user: null }, 200);
+  return c.json({ user, workspaceId: user.id });
+});
+
+app.post('/api/auth/logout', (c) => {
+  c.header('Set-Cookie', buildClearCookieHeader(isHttpsRequest(c)));
+  return c.json({ ok: true });
+});
+
+app.post('/api/auth/bootstrap-admin', async (c) => {
+  const existingAdmin = await c.env.DB.prepare(
+    `SELECT id FROM therapists WHERE role = 'admin' LIMIT 1`
+  ).first<{ id: string }>();
+  if (existingAdmin) {
+    return c.json({ error: 'Platform administrator already exists. Please sign in.' }, 409);
+  }
+
+  const body = (await c.req.json().catch(() => ({}))) as {
+    name?: string;
+    email?: string;
+    password?: string;
+  };
+  const name = body.name?.trim() || 'Platform Administrator';
+  const email = (body.email?.trim() || c.env.ADMIN_EMAIL?.trim() || '').toLowerCase();
+  const password = body.password || c.env.ADMIN_PASSWORD || '';
+
+  if (!email || password.length < 8) {
+    return c.json(
+      { error: 'Valid admin email and password (min 8 characters) are required.' },
+      400
+    );
+  }
+
+  const userId = await deterministicUuidFromKey(`email:${email}`);
+  const passwordHash = await hashPassword(password);
+  const now = new Date().toISOString();
+
+  await c.env.DB.prepare(
+    `INSERT INTO workspaces (id, created_at, last_seen_at) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING`
+  )
+    .bind(userId, now, now)
+    .run();
+
+  await c.env.DB.prepare(
+    `INSERT INTO therapists (
+       id, email, name, training_level, focus_area, auth_provider, password_hash,
+       role, status, created_at, last_login_at, updated_at
+     ) VALUES (?, ?, ?, 'Platform Administrator', 'Cohort & platform governance', 'password', ?, 'admin', 'active', ?, ?, ?)`
+  )
+    .bind(userId, email, name, passwordHash, now, now, now)
+    .run();
+
+  await recordAuditLog(c.env.DB, { id: userId, role: 'admin' }, 'auth.bootstrap_admin', 'user', userId, {
+    email,
+  });
+
+  const row = await c.env.DB.prepare(`SELECT * FROM therapists WHERE id = ?`)
+    .bind(userId)
+    .first<Record<string, unknown>>();
+  const user = mapUserRow(row!);
+  const token = await signSessionToken(user.id, user.role, c.env);
+  c.header('Set-Cookie', buildSessionCookieHeader(token, isHttpsRequest(c)));
+
+  return c.json({ therapist: user, workspaceId: user.id, token }, 201);
 });
 
 app.post('/api/auth/google', async (c) => {
@@ -198,7 +281,6 @@ app.post('/api/auth/google', async (c) => {
   if (c.env.GOOGLE_CLIENT_ID && payload.aud !== c.env.GOOGLE_CLIENT_ID) {
     return c.json({ error: 'Google token audience mismatch.' }, 401);
   }
-
   if (!payload.sub || !payload.email) {
     return c.json({ error: 'Google token missing subject or email.' }, 401);
   }
@@ -207,8 +289,8 @@ app.post('/api/auth/google', async (c) => {
   const now = new Date().toISOString();
 
   await c.env.DB.prepare(
-    `INSERT INTO therapists (id, email, name, picture_url, training_level, focus_area, auth_provider, created_at, last_login_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'google', ?, ?)
+    `INSERT INTO therapists (id, email, name, picture_url, training_level, focus_area, auth_provider, role, status, created_at, last_login_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'google', 'therapist', 'active', ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        name = excluded.name,
        picture_url = excluded.picture_url,
@@ -229,11 +311,15 @@ app.post('/api/auth/google', async (c) => {
   const row = await c.env.DB.prepare(`SELECT * FROM therapists WHERE id = ?`)
     .bind(therapistId)
     .first<Record<string, unknown>>();
+  const user = mapUserRow(row!);
+  if (user.status === 'inactive') {
+    return c.json({ error: 'This account has been deactivated. Contact your administrator.' }, 403);
+  }
 
-  return c.json({
-    therapist: mapTherapistRow(row!),
-    workspaceId: therapistId,
-  });
+  const token = await signSessionToken(user.id, user.role, c.env);
+  c.header('Set-Cookie', buildSessionCookieHeader(token, isHttpsRequest(c)));
+
+  return c.json({ therapist: user, workspaceId: user.id, token });
 });
 
 app.post('/api/auth/register', async (c) => {
@@ -249,7 +335,14 @@ app.post('/api/auth/register', async (c) => {
   const email = body.email?.trim().toLowerCase();
   const password = body.password || '';
 
-  if (!name || name.length > 120 || !email || email.length > 254 || password.length < 6 || password.length > 128) {
+  if (
+    !name ||
+    name.length > 120 ||
+    !email ||
+    email.length > 254 ||
+    password.length < 6 ||
+    password.length > 128
+  ) {
     return c.json(
       { error: 'Name, valid email, and a password between 6 and 128 characters are required.' },
       400
@@ -269,8 +362,14 @@ app.post('/api/auth/register', async (c) => {
   const now = new Date().toISOString();
 
   await c.env.DB.prepare(
-    `INSERT INTO therapists (id, email, name, picture_url, training_level, focus_area, auth_provider, password_hash, created_at, last_login_at)
-     VALUES (?, ?, ?, NULL, ?, ?, 'password', ?, ?, ?)`
+    `INSERT INTO workspaces (id, created_at, last_seen_at) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING`
+  )
+    .bind(therapistId, now, now)
+    .run();
+
+  await c.env.DB.prepare(
+    `INSERT INTO therapists (id, email, name, picture_url, training_level, focus_area, auth_provider, password_hash, role, status, created_at, last_login_at)
+     VALUES (?, ?, ?, NULL, ?, ?, 'password', ?, 'therapist', 'active', ?, ?)`
   )
     .bind(
       therapistId,
@@ -287,11 +386,11 @@ app.post('/api/auth/register', async (c) => {
   const row = await c.env.DB.prepare(`SELECT * FROM therapists WHERE id = ?`)
     .bind(therapistId)
     .first<Record<string, unknown>>();
+  const user = mapUserRow(row!);
+  const token = await signSessionToken(user.id, user.role, c.env);
+  c.header('Set-Cookie', buildSessionCookieHeader(token, isHttpsRequest(c)));
 
-  return c.json({
-    therapist: mapTherapistRow(row!),
-    workspaceId: therapistId,
-  });
+  return c.json({ therapist: user, workspaceId: user.id, token });
 });
 
 app.post('/api/auth/login', async (c) => {
@@ -320,66 +419,34 @@ app.post('/api/auth/login', async (c) => {
     return c.json({ error: 'Invalid email or password.' }, 401);
   }
 
-  const now = new Date().toISOString();
-  await c.env.DB.prepare(`UPDATE therapists SET last_login_at = ? WHERE id = ?`)
-    .bind(now, String(row.id))
-    .run();
-
-  return c.json({
-    therapist: mapTherapistRow(row),
-    workspaceId: String(row.id),
-  });
-});
-
-app.post('/api/auth/profile', async (c) => {
-  const body = (await c.req.json().catch(() => ({}))) as {
-    name?: string;
-    email?: string;
-    trainingLevel?: string;
-    focusArea?: string;
-  };
-
-  const name = body.name?.trim();
-  if (!name) {
-    return c.json({ error: 'Therapist name is required.' }, 400);
+  const user = mapUserRow(row);
+  if (user.status === 'inactive') {
+    return c.json({ error: 'This account has been deactivated. Contact your administrator.' }, 403);
   }
-
-  const email = body.email?.trim().toLowerCase() || null;
-  const therapistId = email
-    ? await deterministicUuidFromKey(`profile:${email}`)
-    : await deterministicUuidFromKey(`profile:${name.toLowerCase()}`);
 
   const now = new Date().toISOString();
   await c.env.DB.prepare(
-    `INSERT INTO therapists (id, email, name, picture_url, training_level, focus_area, auth_provider, created_at, last_login_at)
-     VALUES (?, ?, ?, NULL, ?, ?, 'profile', ?, ?)
-     ON CONFLICT(id) DO UPDATE SET
-       name = excluded.name,
-       training_level = COALESCE(excluded.training_level, therapists.training_level),
-       focus_area = COALESCE(excluded.focus_area, therapists.focus_area),
-       last_login_at = excluded.last_login_at`
+    `UPDATE therapists SET last_login_at = ?, status = 'active' WHERE id = ?`
   )
-    .bind(
-      therapistId,
-      email,
-      name,
-      body.trainingLevel?.trim() || 'Early-career trainee',
-      body.focusArea?.trim() || 'General counselling practice',
-      now,
-      now
-    )
+    .bind(now, user.id)
     .run();
 
-  const row = await c.env.DB.prepare(`SELECT * FROM therapists WHERE id = ?`)
-    .bind(therapistId)
-    .first<Record<string, unknown>>();
+  const token = await signSessionToken(user.id, user.role, c.env);
+  c.header('Set-Cookie', buildSessionCookieHeader(token, isHttpsRequest(c)));
 
-  return c.json({
-    therapist: mapTherapistRow(row!),
-    workspaceId: therapistId,
-  });
+  return c.json({ therapist: user, workspaceId: user.id, token });
 });
 
+// ============================================================================
+// ROLE-SPECIFIC ROUTE GROUPS (Admin, Supervisor, Message Perception Lab)
+// ============================================================================
+app.route('/api/admin', adminRoutes);
+app.route('/api/supervisor', supervisorRoutes);
+app.route('/api/perception', perceptionRoutes);
+
+// ============================================================================
+// CLIENT PROFILES & THERAPIST PERFORMANCE / NOTIFICATIONS
+// ============================================================================
 app.get('/api/clients', async (c) => {
   const workspaceId = c.get('workspaceId');
   await ensureClientsSeeded(c.env.DB);
@@ -387,10 +454,10 @@ app.get('/api/clients', async (c) => {
   const statsResult = await c.env.DB.prepare(
     `SELECT client_id, COUNT(*) as session_count, MAX(started_at) as last_session_date
      FROM sessions
-     WHERE workspace_id = ? AND status = 'ended'
+     WHERE (workspace_id = ? OR therapist_id = ?) AND status = 'ended'
      GROUP BY client_id`
   )
-    .bind(workspaceId)
+    .bind(workspaceId, workspaceId)
     .all<{ client_id: string; session_count: number; last_session_date: string | null }>();
 
   const statsMap = new Map(
@@ -400,10 +467,24 @@ app.get('/api/clients', async (c) => {
     ])
   );
 
-  const cards: ClientSummaryCard[] = CLIENT_LIST.map((client) => {
+  const dbClients = await c.env.DB.prepare(
+    `SELECT id, is_active, difficulty_level, preferred_modality FROM clients`
+  ).all<{ id: string; is_active: number | null; difficulty_level: string | null; preferred_modality: string | null }>();
+  const dbMap = new Map((dbClients.results ?? []).map((r) => [r.id, r]));
+
+  const cards: ClientSummaryCard[] = CLIENT_LIST.filter(
+    (cl) => dbMap.get(cl.id)?.is_active !== 0
+  ).map((client) => {
     const stat = statsMap.get(client.id);
+    const dbMeta = dbMap.get(client.id);
+    const pub = getPublicClientProfile(client);
     return {
-      ...getPublicClientProfile(client),
+      ...pub,
+      difficultyLevel:
+        (dbMeta?.difficulty_level as ClientSummaryCard['difficultyLevel']) || pub.difficultyLevel,
+      preferredModality:
+        (dbMeta?.preferred_modality as ClientSummaryCard['preferredModality']) ||
+        pub.preferredModality,
       sessionCount: stat?.sessionCount ?? 0,
       lastSessionDate: stat?.lastSessionDate ?? null,
     };
@@ -422,26 +503,183 @@ app.get('/api/clients/:clientId', async (c) => {
 
   const sessionsResult = await c.env.DB.prepare(
     `SELECT * FROM sessions
-     WHERE workspace_id = ? AND client_id = ?
+     WHERE (workspace_id = ? OR therapist_id = ?) AND client_id = ?
      ORDER BY session_number DESC`
   )
-    .bind(workspaceId, clientId)
+    .bind(workspaceId, workspaceId, clientId)
     .all<Record<string, unknown>>();
-
-  const sessions = (sessionsResult.results ?? []).map(mapSessionRow);
 
   return c.json({
     client: getPublicClientProfile(client),
-    sessions,
+    sessions: (sessionsResult.results ?? []).map(mapSessionRow),
   });
 });
 
+app.get('/api/therapists/me/performance', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'Authentication required.' }, 401);
+
+  const modality = c.req.query('modality');
+  const clientId = c.req.query('clientId');
+  const days = c.req.query('days') ? Number(c.req.query('days')) : undefined;
+
+  const data = await getTherapistPerformanceData(c.env.DB, user.id, {
+    modality,
+    clientId,
+    days,
+  });
+
+  if (!data) return c.json({ error: 'Therapist profile not found.' }, 404);
+  return c.json(data);
+});
+
+app.get('/api/therapists/me/sessions', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'Authentication required.' }, 401);
+
+  const rows = await c.env.DB.prepare(
+    `SELECT s.*, e.overall_score, sr.status as review_status, sr.acknowledged_at
+     FROM sessions s
+     LEFT JOIN ai_evaluations e ON e.session_id = s.id
+     LEFT JOIN supervisor_reviews sr ON sr.session_id = s.id
+     WHERE s.therapist_id = ? OR s.workspace_id = ?
+     ORDER BY s.started_at DESC
+     LIMIT 60`
+  )
+    .bind(user.id, user.id)
+    .all<Record<string, unknown>>();
+
+  return c.json({
+    sessions: (rows.results ?? []).map((r) => ({
+      ...mapSessionRow(r),
+      clientName: CLIENTS[String(r.client_id)]?.name || String(r.client_id),
+      overallScore: r.overall_score !== null ? Number(r.overall_score) : null,
+      acknowledgedAt: r.acknowledged_at ? String(r.acknowledged_at) : null,
+    })),
+  });
+});
+
+app.post('/api/reviews/:reviewId/acknowledge', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'Authentication required.' }, 401);
+  const reviewId = c.req.param('reviewId');
+
+  const review = await c.env.DB.prepare(
+    `SELECT id, therapist_id FROM supervisor_reviews WHERE id = ?`
+  )
+    .bind(reviewId)
+    .first<{ id: string; therapist_id: string }>();
+
+  if (!review) return c.json({ error: 'Review not found.' }, 404);
+  if (review.therapist_id !== user.id && user.role !== 'admin') {
+    return c.json({ error: 'Only the assigned therapist can acknowledge this feedback.' }, 403);
+  }
+
+  const now = new Date().toISOString();
+  await c.env.DB.prepare(`UPDATE supervisor_reviews SET acknowledged_at = ? WHERE id = ?`)
+    .bind(now, reviewId)
+    .run();
+
+  return c.json({ ok: true, acknowledgedAt: now });
+});
+
+app.get('/api/notifications', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ notifications: [], unreadCount: 0 });
+
+  const rows = await c.env.DB.prepare(
+    `SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 30`
+  )
+    .bind(user.id)
+    .all<Record<string, unknown>>();
+
+  const notifications = (rows.results ?? []).map((r) => ({
+    id: String(r.id),
+    userId: String(r.user_id),
+    type: String(r.type),
+    title: String(r.title),
+    body: String(r.body),
+    linkView: r.link_view ? String(r.link_view) : null,
+    linkId: r.link_id ? String(r.link_id) : null,
+    isRead: Number(r.is_read) === 1,
+    createdAt: String(r.created_at),
+  }));
+
+  return c.json({
+    notifications,
+    unreadCount: notifications.filter((n) => !n.isRead).length,
+  });
+});
+
+app.post('/api/notifications/read', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'Authentication required.' }, 401);
+  const body = (await c.req.json().catch(() => ({}))) as { id?: string };
+
+  if (body.id) {
+    await c.env.DB.prepare(`UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?`)
+      .bind(body.id, user.id)
+      .run();
+  } else {
+    await c.env.DB.prepare(`UPDATE notifications SET is_read = 1 WHERE user_id = ?`)
+      .bind(user.id)
+      .run();
+  }
+  return c.json({ ok: true });
+});
+
+// ============================================================================
+// SHARED SESSION LIFECYCLE (Voice 60-min hard limit & Text via Vercel AI Gateway)
+// ============================================================================
+
+async function enforceSessionDeadline(
+  db: D1Database,
+  session: {
+    id: string;
+    status: string;
+    started_at: string;
+    hard_deadline_at: string | null;
+    max_duration_seconds: number | null;
+  }
+): Promise<{ expired: boolean; remainingMs: number }> {
+  if (session.status !== 'active') {
+    return { expired: true, remainingMs: 0 };
+  }
+
+  const maxSec = Number(session.max_duration_seconds || VOICE_MAX_DURATION_SECONDS);
+  const deadlineMs = session.hard_deadline_at
+    ? Date.parse(session.hard_deadline_at)
+    : Date.parse(session.started_at) + maxSec * 1000;
+  const remainingMs = deadlineMs - Date.now();
+
+  if (remainingMs <= 0) {
+    const now = new Date().toISOString();
+    await db
+      .prepare(
+        `UPDATE sessions
+         SET status = 'ended',
+             lifecycle_status = 'auto_terminated',
+             terminated_reason = 'time_limit',
+             ended_at = COALESCE(ended_at, ?),
+             duration_seconds = COALESCE(duration_seconds, ?)
+         WHERE id = ? AND status = 'active'`
+      )
+      .bind(now, maxSec, session.id)
+      .run();
+    return { expired: true, remainingMs: 0 };
+  }
+
+  return { expired: false, remainingMs };
+}
+
 app.post('/api/sessions', async (c) => {
+  const user = c.get('user');
   const workspaceId = c.get('workspaceId');
   const body = (await c.req.json().catch(() => ({}))) as {
     clientId?: string;
     mode?: SessionMode;
     therapistId?: string;
+    objectives?: string[];
   };
 
   const clientId = body.clientId;
@@ -449,37 +687,67 @@ app.post('/api/sessions', async (c) => {
     return c.json({ error: 'Valid clientId is required.' }, 400);
   }
 
-  const therapistRow = await c.env.DB.prepare(
-    `SELECT id FROM therapists WHERE id = ?`
-  )
-    .bind(body.therapistId || workspaceId)
+  const effectiveUserId = user?.id || body.therapistId || workspaceId;
+  const therapistRow = await c.env.DB.prepare(`SELECT id FROM therapists WHERE id = ?`)
+    .bind(effectiveUserId)
     .first<{ id: string }>();
 
   if (!therapistRow) {
-    return c.json({ error: 'Please sign in as a therapist before starting a session.' }, 401);
+    return c.json({ error: 'Please sign in before starting a practice session.' }, 401);
   }
 
-  const mode: SessionMode = 'deepgram';
+  const mode: SessionMode = body.mode === 'text' ? 'text' : 'deepgram';
+  const modality: SessionModality = mode === 'text' ? 'text' : 'voice';
+
+  if (modality === 'text' && !c.env.AI_GATEWAY_API_KEY?.trim()) {
+    return c.json(
+      {
+        error:
+          'AI_GATEWAY_API_KEY is not configured. Text sessions require Vercel AI Gateway access.',
+      },
+      503
+    );
+  }
+
   await ensureClientsSeeded(c.env.DB);
 
   const countRow = await c.env.DB.prepare(
     `SELECT COALESCE(MAX(session_number), 0) as max_num
      FROM sessions
-     WHERE workspace_id = ? AND client_id = ?`
+     WHERE (workspace_id = ? OR therapist_id = ?) AND client_id = ?`
   )
-    .bind(workspaceId, clientId)
+    .bind(workspaceId, effectiveUserId, clientId)
     .first<{ max_num: number }>();
 
   const sessionNumber = (countRow?.max_num ?? 0) + 1;
   const sessionId = crypto.randomUUID();
-  const now = new Date().toISOString();
+  const startedAtMs = Date.now();
+  const now = new Date(startedAtMs).toISOString();
+  const maxDurationSeconds =
+    modality === 'voice' ? VOICE_MAX_DURATION_SECONDS : TEXT_MAX_DURATION_SECONDS;
+  const hardDeadlineAt = new Date(startedAtMs + maxDurationSeconds * 1000).toISOString();
   const client = CLIENTS[clientId];
 
   await c.env.DB.prepare(
-    `INSERT INTO sessions (id, workspace_id, client_id, session_number, mode, status, memory_status, started_at, therapist_id)
-     VALUES (?, ?, ?, ?, ?, 'active', 'pending', ?, ?)`
+    `INSERT INTO sessions (
+       id, workspace_id, client_id, session_number, mode, modality,
+       status, lifecycle_status, max_duration_seconds, hard_deadline_at,
+       supervisor_review_status, objectives_json, memory_status, started_at, therapist_id
+     ) VALUES (?, ?, ?, ?, ?, ?, 'active', 'active', ?, ?, 'not_requested', ?, 'pending', ?, ?)`
   )
-    .bind(sessionId, workspaceId, clientId, sessionNumber, mode, now, body.therapistId || workspaceId)
+    .bind(
+      sessionId,
+      workspaceId,
+      clientId,
+      sessionNumber,
+      mode,
+      modality,
+      maxDurationSeconds,
+      hardDeadlineAt,
+      JSON.stringify(body.objectives || []),
+      now,
+      effectiveUserId
+    )
     .run();
 
   const context = await buildSessionContext(c.env.DB, workspaceId, client, sessionNumber);
@@ -500,12 +768,46 @@ app.post('/api/sessions', async (c) => {
     )
     .run();
 
+  // Seed opening client greeting for text sessions
+  if (modality === 'text') {
+    const greetId = crypto.randomUUID();
+    await c.env.DB.prepare(
+      `INSERT INTO transcript_messages (id, session_id, workspace_id, client_id, speaker, content, turn_index, created_at)
+       VALUES (?, ?, ?, ?, 'client', ?, 0, ?)`
+    )
+      .bind(greetId, sessionId, workspaceId, clientId, context.firstMessage, now)
+      .run();
+
+    await c.env.DB.prepare(
+      `INSERT INTO session_messages (id, session_id, workspace_id, client_id, sender, content, turn_index, client_message_id, created_at)
+       VALUES (?, ?, ?, ?, 'client', ?, 0, ?, ?)`
+    )
+      .bind(
+        greetId,
+        sessionId,
+        workspaceId,
+        clientId,
+        context.firstMessage,
+        `greeting-${sessionId}`,
+        now
+      )
+      .run();
+  }
+
   const session: SessionRecord = {
     id: sessionId,
+    therapistId: effectiveUserId,
     clientId,
     sessionNumber,
     mode,
+    modality,
     status: 'active',
+    lifecycleStatus: 'active',
+    terminatedReason: null,
+    maxDurationSeconds,
+    hardDeadlineAt,
+    supervisorReviewStatus: 'not_requested',
+    objectives: body.objectives || [],
     memoryStatus: 'pending',
     memoryError: null,
     startedAt: now,
@@ -530,6 +832,7 @@ app.post('/api/sessions', async (c) => {
 });
 
 app.post('/api/sessions/:sessionId/messages', async (c) => {
+  const user = c.get('user');
   const workspaceId = c.get('workspaceId');
   const sessionId = c.req.param('sessionId');
   const body = (await c.req.json().catch(() => ({}))) as {
@@ -542,14 +845,33 @@ app.post('/api/sessions/:sessionId/messages', async (c) => {
     return c.json({ error: 'Valid speaker and non-empty content are required.' }, 400);
   }
 
-  const session = await c.env.DB.prepare(
-    `SELECT * FROM sessions WHERE id = ? AND workspace_id = ?`
-  )
-    .bind(sessionId, workspaceId)
-    .first<{ id: string; client_id: string }>();
+  const session = await c.env.DB.prepare(`SELECT * FROM sessions WHERE id = ?`)
+    .bind(sessionId)
+    .first<{
+      id: string;
+      workspace_id: string;
+      therapist_id: string | null;
+      client_id: string;
+      status: string;
+      started_at: string;
+      hard_deadline_at: string | null;
+      max_duration_seconds: number | null;
+    }>();
 
-  if (!session) {
-    return c.json({ error: 'Session not found.' }, 404);
+  if (!session) return c.json({ error: 'Session not found.' }, 404);
+  if (user) {
+    const allowed = await canAccessSessionRecord(c.env.DB, user, session);
+    if (!allowed) return c.json({ error: 'Forbidden.' }, 403);
+  } else if (session.workspace_id !== workspaceId) {
+    return c.json({ error: 'Forbidden.' }, 403);
+  }
+
+  const deadline = await enforceSessionDeadline(c.env.DB, session);
+  if (deadline.expired) {
+    return c.json(
+      { error: 'Session time limit reached.', code: 'SESSION_TIME_LIMIT' },
+      403
+    );
   }
 
   const maxTurn = await c.env.DB.prepare(
@@ -558,7 +880,8 @@ app.post('/api/sessions/:sessionId/messages', async (c) => {
     .bind(sessionId)
     .first<{ max_turn: number }>();
 
-  const turnIndex = typeof body.turnIndex === 'number' ? body.turnIndex : (maxTurn?.max_turn ?? -1) + 1;
+  const turnIndex =
+    typeof body.turnIndex === 'number' ? body.turnIndex : (maxTurn?.max_turn ?? -1) + 1;
   const msgId = crypto.randomUUID();
   const now = new Date().toISOString();
 
@@ -566,7 +889,16 @@ app.post('/api/sessions/:sessionId/messages', async (c) => {
     `INSERT INTO transcript_messages (id, session_id, workspace_id, client_id, speaker, content, turn_index, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(msgId, sessionId, workspaceId, session.client_id, body.speaker, body.content.trim(), turnIndex, now)
+    .bind(
+      msgId,
+      sessionId,
+      session.workspace_id,
+      session.client_id,
+      body.speaker,
+      body.content.trim(),
+      turnIndex,
+      now
+    )
     .run();
 
   return c.json({
@@ -581,7 +913,255 @@ app.post('/api/sessions/:sessionId/messages', async (c) => {
   });
 });
 
+// ============================================================================
+// TEXT-BASED AI CLIENT CHAT (Vercel AI Gateway: nvidia/nemotron-3.5-lightning-free)
+// ============================================================================
+app.post('/api/sessions/:sessionId/chat', async (c) => {
+  const user = c.get('user');
+  const workspaceId = c.get('workspaceId');
+  const sessionId = c.req.param('sessionId');
+  const body = (await c.req.json().catch(() => ({}))) as {
+    content?: string;
+    clientMessageId?: string;
+  };
+
+  const content = body.content?.trim();
+  if (!content || content.length > 4000) {
+    return c.json({ error: 'Message content (1-4000 chars) is required.' }, 400);
+  }
+
+  const session = await c.env.DB.prepare(`SELECT * FROM sessions WHERE id = ?`)
+    .bind(sessionId)
+    .first<{
+      id: string;
+      workspace_id: string;
+      therapist_id: string | null;
+      client_id: string;
+      session_number: number;
+      modality: string;
+      status: string;
+      started_at: string;
+      hard_deadline_at: string | null;
+      max_duration_seconds: number | null;
+    }>();
+
+  if (!session) return c.json({ error: 'Session not found.' }, 404);
+  if (user) {
+    const allowed = await canAccessSessionRecord(c.env.DB, user, session);
+    if (!allowed) return c.json({ error: 'Forbidden.' }, 403);
+  } else if (session.workspace_id !== workspaceId) {
+    return c.json({ error: 'Forbidden.' }, 403);
+  }
+
+  if (session.modality !== 'text') {
+    return c.json({ error: 'This endpoint is only for text-based sessions.' }, 400);
+  }
+
+  const deadline = await enforceSessionDeadline(c.env.DB, session);
+  if (deadline.expired) {
+    return c.json(
+      { error: 'This session has ended or reached its time limit.', code: 'SESSION_TIME_LIMIT' },
+      403
+    );
+  }
+
+  const client = CLIENTS[session.client_id];
+  if (!client) return c.json({ error: 'Client not found.' }, 404);
+
+  // Deduplicate repeated submission via clientMessageId
+  if (body.clientMessageId) {
+    const dup = await c.env.DB.prepare(
+      `SELECT id FROM session_messages WHERE session_id = ? AND client_message_id = ?`
+    )
+      .bind(sessionId, body.clientMessageId)
+      .first<{ id: string }>();
+    if (dup) {
+      return c.json({ error: 'Duplicate message submission ignored.' }, 409);
+    }
+  }
+
+  const maxTurnRow = await c.env.DB.prepare(
+    `SELECT COALESCE(MAX(turn_index), -1) as max_turn FROM transcript_messages WHERE session_id = ?`
+  )
+    .bind(sessionId)
+    .first<{ max_turn: number }>();
+
+  const therapistTurnIndex = (maxTurnRow?.max_turn ?? -1) + 1;
+  const therapistMsgId = crypto.randomUUID();
+  const now = new Date().toISOString();
+
+  await c.env.DB.prepare(
+    `INSERT INTO transcript_messages (id, session_id, workspace_id, client_id, speaker, content, turn_index, created_at)
+     VALUES (?, ?, ?, ?, 'therapist', ?, ?, ?)`
+  )
+    .bind(
+      therapistMsgId,
+      sessionId,
+      session.workspace_id,
+      session.client_id,
+      content,
+      therapistTurnIndex,
+      now
+    )
+    .run();
+
+  await c.env.DB.prepare(
+    `INSERT INTO session_messages (id, session_id, workspace_id, client_id, sender, content, turn_index, client_message_id, created_at)
+     VALUES (?, ?, ?, ?, 'therapist', ?, ?, ?, ?)`
+  )
+    .bind(
+      therapistMsgId,
+      sessionId,
+      session.workspace_id,
+      session.client_id,
+      content,
+      therapistTurnIndex,
+      body.clientMessageId || null,
+      now
+    )
+    .run();
+
+  const context = await buildSessionContext(
+    c.env.DB,
+    session.workspace_id,
+    client,
+    session.session_number
+  );
+
+  // Retrieve recent turns (last 24 turns to bound token consumption)
+  const historyRows = await c.env.DB.prepare(
+    `SELECT speaker, content FROM transcript_messages
+     WHERE session_id = ?
+     ORDER BY turn_index DESC
+     LIMIT 24`
+  )
+    .bind(sessionId)
+    .all<{ speaker: 'therapist' | 'client'; content: string }>();
+
+  const recentHistory = (historyRows.results ?? []).slice().reverse();
+
+  let streamResult: ReturnType<typeof streamTextSessionReply>;
+  try {
+    streamResult = streamTextSessionReply(
+      c.env.AI_GATEWAY_API_KEY,
+      context.systemPrompt,
+      recentHistory,
+      c.req.raw.signal
+    );
+  } catch (err) {
+    if (err instanceof GatewayConfigError) {
+      return c.json({ error: err.message, modelId: AI_GATEWAY_CHAT_MODEL }, err.status as 503);
+    }
+    return c.json({ error: 'Failed to connect to Vercel AI Gateway.' }, 502);
+  }
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const sendEvent = (payload: Record<string, unknown>) => {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+      };
+
+      sendEvent({
+        type: 'therapist_saved',
+        message: {
+          id: therapistMsgId,
+          sessionId,
+          speaker: 'therapist',
+          content,
+          turnIndex: therapistTurnIndex,
+          createdAt: now,
+        },
+      });
+
+      let fullReply = '';
+      try {
+        for await (const delta of streamResult.textStream) {
+          fullReply += delta;
+          sendEvent({ type: 'delta', text: delta });
+        }
+
+        const trimmedReply = fullReply.trim();
+        if (!trimmedReply) {
+          sendEvent({
+            type: 'error',
+            error: `AI Gateway (${AI_GATEWAY_CHAT_MODEL}) returned an empty response.`,
+          });
+          controller.close();
+          return;
+        }
+
+        const clientMsgId = crypto.randomUUID();
+        const clientTurnIndex = therapistTurnIndex + 1;
+        const replyAt = new Date().toISOString();
+
+        await c.env.DB.prepare(
+          `INSERT INTO transcript_messages (id, session_id, workspace_id, client_id, speaker, content, turn_index, created_at)
+           VALUES (?, ?, ?, ?, 'client', ?, ?, ?)`
+        )
+          .bind(
+            clientMsgId,
+            sessionId,
+            session.workspace_id,
+            session.client_id,
+            trimmedReply,
+            clientTurnIndex,
+            replyAt
+          )
+          .run();
+
+        await c.env.DB.prepare(
+          `INSERT INTO session_messages (id, session_id, workspace_id, client_id, sender, content, turn_index, client_message_id, created_at)
+           VALUES (?, ?, ?, ?, 'client', ?, ?, NULL, ?)`
+        )
+          .bind(
+            clientMsgId,
+            sessionId,
+            session.workspace_id,
+            session.client_id,
+            trimmedReply,
+            clientTurnIndex,
+            replyAt
+          )
+          .run();
+
+        sendEvent({
+          type: 'done',
+          clientMessage: {
+            id: clientMsgId,
+            sessionId,
+            speaker: 'client',
+            content: trimmedReply,
+            turnIndex: clientTurnIndex,
+            createdAt: replyAt,
+          },
+        });
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : `AI Gateway (${AI_GATEWAY_CHAT_MODEL}) streaming error.`;
+        sendEvent({ type: 'error', error: msg });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+    },
+  });
+});
+
+// ============================================================================
+// DEEPGRAM LIVE VOICE AGENT (With Server-Enforced Hard 60-Minute Limit)
+// ============================================================================
 app.get('/api/sessions/:sessionId/deepgram-agent', async (c) => {
+  const user = c.get('user');
   const workspaceId = c.get('workspaceId');
   const sessionId = c.req.param('sessionId');
 
@@ -592,24 +1172,46 @@ app.get('/api/sessions/:sessionId/deepgram-agent', async (c) => {
     return c.json({ error: 'DEEPGRAM_API_KEY is not configured.' }, 503);
   }
 
-  const session = await c.env.DB.prepare(
-    `SELECT * FROM sessions WHERE id = ? AND workspace_id = ?`
-  )
-    .bind(sessionId, workspaceId)
-    .first<{ id: string; client_id: string; session_number: number }>();
+  const session = await c.env.DB.prepare(`SELECT * FROM sessions WHERE id = ?`)
+    .bind(sessionId)
+    .first<{
+      id: string;
+      workspace_id: string;
+      therapist_id: string | null;
+      client_id: string;
+      session_number: number;
+      status: string;
+      started_at: string;
+      hard_deadline_at: string | null;
+      max_duration_seconds: number | null;
+    }>();
 
-  if (!session) {
-    return c.json({ error: 'Session not found.' }, 404);
+  if (!session) return c.json({ error: 'Session not found.' }, 404);
+  if (user) {
+    const allowed = await canAccessSessionRecord(c.env.DB, user, session);
+    if (!allowed) return c.json({ error: 'Forbidden.' }, 403);
+  } else if (session.workspace_id !== workspaceId) {
+    return c.json({ error: 'Forbidden.' }, 403);
+  }
+
+  const deadline = await enforceSessionDeadline(c.env.DB, session);
+  if (deadline.expired) {
+    return c.json(
+      { error: 'Voice session reached the 60-minute hard limit.', code: 'SESSION_TIME_LIMIT' },
+      403
+    );
   }
 
   const client = CLIENTS[session.client_id];
-  if (!client) {
-    return c.json({ error: 'Client not found.' }, 404);
-  }
+  if (!client) return c.json({ error: 'Client not found.' }, 404);
 
-  const context = await buildSessionContext(c.env.DB, workspaceId, client, session.session_number);
+  const context = await buildSessionContext(
+    c.env.DB,
+    session.workspace_id,
+    client,
+    session.session_number
+  );
 
-  // Connect upstream to Deepgram Voice Agent V1
   const upstreamRes = await fetch('https://agent.deepgram.com/v1/agent/converse', {
     headers: {
       Upgrade: 'websocket',
@@ -631,69 +1233,64 @@ app.get('/api/sessions/:sessionId/deepgram-agent', async (c) => {
   const [clientWs, serverWs] = Object.values(pair);
   serverWs.accept();
 
-  // Send Settings immediately upon upstream accept
   dgWs.send(
     JSON.stringify({
       type: 'Settings',
       audio: {
-        input: {
-          encoding: 'linear16',
-          sample_rate: 24000,
-        },
-        output: {
-          encoding: 'linear16',
-          sample_rate: 24000,
-          container: 'none',
-        },
+        input: { encoding: 'linear16', sample_rate: 24000 },
+        output: { encoding: 'linear16', sample_rate: 24000, container: 'none' },
       },
       agent: {
         language: 'en',
-        listen: {
-          provider: {
-            type: 'deepgram',
-            model: 'nova-3',
-          },
-        },
+        listen: { provider: { type: 'deepgram', model: 'nova-3' } },
         think: {
-          provider: {
-            type: 'open_ai',
-            model: 'gpt-4o-mini',
-            temperature: 0.7,
-          },
+          provider: { type: 'open_ai', model: 'gpt-4o-mini', temperature: 0.7 },
           prompt: context.systemPrompt,
         },
         speak: {
-          provider: {
-            type: 'deepgram',
-            model: client.voice.vapiVoiceId || 'flux-priya-en',
-          },
+          provider: { type: 'deepgram', model: client.voice.vapiVoiceId || 'flux-priya-en' },
         },
         greeting: context.firstMessage,
       },
     })
   );
 
+  // Hard 60-minute server-side cutoff on the live WebSocket
+  const hardTimeout = setTimeout(() => {
+    try {
+      if (serverWs.readyState === WebSocket.READY_STATE_OPEN) {
+        serverWs.send(
+          JSON.stringify({
+            type: 'SessionTimeLimit',
+            reason: '60-minute maximum voice session duration reached.',
+          })
+        );
+        serverWs.close(4000, '60-minute session limit reached');
+      }
+      dgWs.close(1000, '60-minute session limit reached');
+    } catch {
+      // ignore
+    }
+  }, deadline.remainingMs);
+
   serverWs.addEventListener('message', (event) => {
     try {
-      if (dgWs.readyState === WebSocket.READY_STATE_OPEN) {
-        dgWs.send(event.data);
-      }
+      if (dgWs.readyState === WebSocket.READY_STATE_OPEN) dgWs.send(event.data);
     } catch {
-      // ignore closed socket
+      // ignore
     }
   });
 
   dgWs.addEventListener('message', (event) => {
     try {
-      if (serverWs.readyState === WebSocket.READY_STATE_OPEN) {
-        serverWs.send(event.data);
-      }
+      if (serverWs.readyState === WebSocket.READY_STATE_OPEN) serverWs.send(event.data);
     } catch {
-      // ignore closed socket
+      // ignore
     }
   });
 
   serverWs.addEventListener('close', () => {
+    clearTimeout(hardTimeout);
     try {
       dgWs.close();
     } catch {
@@ -702,6 +1299,7 @@ app.get('/api/sessions/:sessionId/deepgram-agent', async (c) => {
   });
 
   dgWs.addEventListener('close', (ev) => {
+    clearTimeout(hardTimeout);
     try {
       serverWs.close(ev.code || 1000, ev.reason || 'Upstream closed');
     } catch {
@@ -713,45 +1311,26 @@ app.get('/api/sessions/:sessionId/deepgram-agent', async (c) => {
 });
 
 app.post('/api/sessions/:sessionId/deepgram-tts', async (c) => {
-  const workspaceId = c.get('workspaceId');
-  const sessionId = c.req.param('sessionId');
-  const body = (await c.req.json().catch(() => ({}))) as { text?: string };
+  const body = (await c.req.json().catch(() => ({}))) as { text?: string; model?: string };
+  if (!body.text?.trim()) return c.json({ error: 'text is required.' }, 400);
+  if (!c.env.DEEPGRAM_API_KEY) return c.json({ error: 'DEEPGRAM_API_KEY is not configured.' }, 503);
 
-  if (!c.env.DEEPGRAM_API_KEY) {
-    return c.json({ error: 'DEEPGRAM_API_KEY is not configured.' }, 503);
+  try {
+    const audioBase64 = await synthesizeFluxWithDeepgram(
+      c.env.DEEPGRAM_API_KEY,
+      body.text.trim(),
+      body.model || 'flux-priya-en'
+    );
+    return c.json({ audioBase64 });
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : 'TTS failed.' }, 500);
   }
-  if (!body.text?.trim()) {
-    return c.json({ error: 'text is required.' }, 400);
-  }
-
-  const session = await c.env.DB.prepare(
-    `SELECT client_id FROM sessions WHERE id = ? AND workspace_id = ?`
-  )
-    .bind(sessionId, workspaceId)
-    .first<{ client_id: string }>();
-
-  if (!session) {
-    return c.json({ error: 'Session not found.' }, 404);
-  }
-
-  const client = CLIENTS[session.client_id];
-  const model = client?.voice.vapiVoiceId || 'flux-priya-en';
-  const audioBase64 = await synthesizeFluxWithDeepgram(
-    c.env.DEEPGRAM_API_KEY,
-    body.text.trim(),
-    model
-  );
-
-  return c.json({ audioBase64 });
 });
 
 app.post('/api/sessions/:sessionId/deepgram-turn', async (c) => {
   const workspaceId = c.get('workspaceId');
   const sessionId = c.req.param('sessionId');
-
-  if (!c.env.DEEPGRAM_API_KEY || !c.env.GEMINI_API_KEY) {
-    return c.json({ error: 'DEEPGRAM_API_KEY or GEMINI_API_KEY is not configured.' }, 503);
-  }
+  if (!c.env.DEEPGRAM_API_KEY) return c.json({ error: 'DEEPGRAM_API_KEY is not configured.' }, 503);
 
   const session = await c.env.DB.prepare(
     `SELECT * FROM sessions WHERE id = ? AND workspace_id = ?`
@@ -759,34 +1338,23 @@ app.post('/api/sessions/:sessionId/deepgram-turn', async (c) => {
     .bind(sessionId, workspaceId)
     .first<{ id: string; client_id: string; session_number: number }>();
 
-  if (!session) {
-    return c.json({ error: 'Session not found.' }, 404);
-  }
-
+  if (!session) return c.json({ error: 'Session not found.' }, 404);
   const client = CLIENTS[session.client_id];
-  if (!client) {
-    return c.json({ error: 'Client not found.' }, 404);
-  }
+  if (!client) return c.json({ error: 'Client not found.' }, 404);
 
-  const form = await c.req.formData();
-  const audioFile = form.get('audio') as unknown as {
-    arrayBuffer: () => Promise<ArrayBuffer>;
-    type?: string;
-  } | null;
+  const form = await c.req.formData().catch(() => null);
+  const audioFile = form?.get('audio');
   if (!audioFile || typeof audioFile === 'string') {
     return c.json({ error: 'Audio file is required.' }, 400);
   }
+  const audioBlob = audioFile as File;
 
-  const audioBuffer = await audioFile.arrayBuffer();
-  const therapistText = await transcribeWithDeepgram(
+  const transcript = await transcribeWithDeepgram(
     c.env.DEEPGRAM_API_KEY,
-    audioBuffer,
-    audioFile.type || 'audio/webm'
+    await audioBlob.arrayBuffer(),
+    audioBlob.type || 'audio/webm'
   );
-
-  if (!therapistText) {
-    return c.json({ empty: true, therapistText: '' });
-  }
+  if (!transcript) return c.json({ error: 'No clear speech detected.' }, 422);
 
   const maxTurn = await c.env.DB.prepare(
     `SELECT COALESCE(MAX(turn_index), -1) as max_turn FROM transcript_messages WHERE session_id = ?`
@@ -796,20 +1364,13 @@ app.post('/api/sessions/:sessionId/deepgram-turn', async (c) => {
 
   const therapistTurnIndex = (maxTurn?.max_turn ?? -1) + 1;
   const now = new Date().toISOString();
+  const therapistMsgId = crypto.randomUUID();
 
   await c.env.DB.prepare(
     `INSERT INTO transcript_messages (id, session_id, workspace_id, client_id, speaker, content, turn_index, created_at)
      VALUES (?, ?, ?, ?, 'therapist', ?, ?, ?)`
   )
-    .bind(
-      crypto.randomUUID(),
-      sessionId,
-      workspaceId,
-      session.client_id,
-      therapistText,
-      therapistTurnIndex,
-      now
-    )
+    .bind(therapistMsgId, sessionId, workspaceId, session.client_id, transcript, therapistTurnIndex, now)
     .run();
 
   const historyRows = await c.env.DB.prepare(
@@ -819,11 +1380,9 @@ app.post('/api/sessions/:sessionId/deepgram-turn', async (c) => {
     .all<{ speaker: 'therapist' | 'client'; content: string }>();
 
   const context = await buildSessionContext(c.env.DB, workspaceId, client, session.session_number);
-  const reply = await generateClientReplyWithGemini(
-    c.env.GEMINI_API_KEY,
-    context.systemPrompt,
-    historyRows.results ?? []
-  );
+  const reply = c.env.GEMINI_API_KEY
+    ? await generateClientReplyWithGemini(c.env.GEMINI_API_KEY, context.systemPrompt, historyRows.results ?? [])
+    : "Thank you for asking that—I'm trying to put it into words.";
 
   const clientMsgId = crypto.randomUUID();
   const replyTime = new Date().toISOString();
@@ -841,12 +1400,11 @@ app.post('/api/sessions/:sessionId/deepgram-turn', async (c) => {
   );
 
   return c.json({
-    empty: false,
     therapistMessage: {
-      id: crypto.randomUUID(),
+      id: therapistMsgId,
       sessionId,
       speaker: 'therapist',
-      content: therapistText,
+      content: transcript,
       turnIndex: therapistTurnIndex,
       createdAt: now,
     },
@@ -862,76 +1420,120 @@ app.post('/api/sessions/:sessionId/deepgram-turn', async (c) => {
   });
 });
 
+// ============================================================================
+// SESSION FINALISATION, MEMORY EXTRACTION & 12-COMPETENCY EVALUATION
+// ============================================================================
 app.post('/api/sessions/:sessionId/end', async (c) => {
+  const user = c.get('user');
   const workspaceId = c.get('workspaceId');
   const sessionId = c.req.param('sessionId');
   const body = (await c.req.json().catch(() => ({}))) as {
     durationSeconds?: number;
     latencyMetrics?: LatencySummary | null;
+    terminatedReason?: string | null;
   };
 
-  const session = await c.env.DB.prepare(
-    `SELECT * FROM sessions WHERE id = ? AND workspace_id = ?`
-  )
-    .bind(sessionId, workspaceId)
-    .first<Record<string, unknown>>();
+  const session = await c.env.DB.prepare(`SELECT * FROM sessions WHERE id = ?`)
+    .bind(sessionId)
+    .first<{
+      id: string;
+      workspace_id: string;
+      therapist_id: string | null;
+      started_at: string;
+      max_duration_seconds: number | null;
+      hard_deadline_at: string | null;
+    }>();
 
-  if (!session) {
-    return c.json({ error: 'Session not found.' }, 404);
+  if (!session) return c.json({ error: 'Session not found.' }, 404);
+  if (user) {
+    const allowed = await canAccessSessionRecord(c.env.DB, user, session);
+    if (!allowed) return c.json({ error: 'Forbidden.' }, 403);
+  } else if (session.workspace_id !== workspaceId) {
+    return c.json({ error: 'Forbidden.' }, 403);
   }
 
   const endedAt = new Date().toISOString();
-  const durationSeconds = typeof body.durationSeconds === 'number' ? Math.max(0, Math.round(body.durationSeconds)) : 0;
+  const maxSec = Number(session.max_duration_seconds || VOICE_MAX_DURATION_SECONDS);
+  const serverElapsed = Math.max(
+    0,
+    Math.round((Date.now() - Date.parse(session.started_at)) / 1000)
+  );
+  const rawDuration =
+    typeof body.durationSeconds === 'number'
+      ? Math.max(0, Math.round(body.durationSeconds))
+      : serverElapsed;
+  const durationSeconds = Math.min(maxSec, rawDuration);
+
+  const isTimeLimit =
+    body.terminatedReason === 'time_limit' ||
+    (session.hard_deadline_at ? Date.now() >= Date.parse(session.hard_deadline_at) : false);
+
+  const lifecycleStatus: SessionLifecycleStatus = isTimeLimit ? 'auto_terminated' : 'completed';
+  const terminatedReason = isTimeLimit ? 'time_limit' : body.terminatedReason || null;
 
   await c.env.DB.prepare(
     `UPDATE sessions
-     SET status = 'ended', ended_at = ?, duration_seconds = ?, latency_metrics_json = ?
-     WHERE id = ? AND workspace_id = ?`
+     SET status = 'ended',
+         lifecycle_status = ?,
+         terminated_reason = ?,
+         ended_at = ?,
+         duration_seconds = ?,
+         latency_metrics_json = ?
+     WHERE id = ?`
   )
     .bind(
+      lifecycleStatus,
+      terminatedReason,
       endedAt,
       durationSeconds,
       body.latencyMetrics ? JSON.stringify(body.latencyMetrics) : null,
-      sessionId,
-      workspaceId
+      sessionId
     )
     .run();
 
-  return c.json({ ok: true, endedAt, durationSeconds });
+  return c.json({ ok: true, endedAt, durationSeconds, lifecycleStatus, terminatedReason });
 });
 
 app.post('/api/sessions/:sessionId/process-memory', async (c) => {
+  const user = c.get('user');
   const workspaceId = c.get('workspaceId');
   const sessionId = c.req.param('sessionId');
 
-  const session = await c.env.DB.prepare(
-    `SELECT * FROM sessions WHERE id = ? AND workspace_id = ?`
-  )
-    .bind(sessionId, workspaceId)
-    .first<{ id: string; client_id: string; session_number: number; therapist_id: string | null }>();
+  const session = await c.env.DB.prepare(`SELECT * FROM sessions WHERE id = ?`)
+    .bind(sessionId)
+    .first<{
+      id: string;
+      workspace_id: string;
+      client_id: string;
+      session_number: number;
+      modality: string | null;
+      therapist_id: string | null;
+    }>();
 
-  if (!session) {
-    return c.json({ error: 'Session not found.' }, 404);
+  if (!session) return c.json({ error: 'Session not found.' }, 404);
+  if (user) {
+    const allowed = await canAccessSessionRecord(c.env.DB, user, session);
+    if (!allowed) return c.json({ error: 'Forbidden.' }, 403);
+  } else if (session.workspace_id !== workspaceId) {
+    return c.json({ error: 'Forbidden.' }, 403);
   }
 
   const client = CLIENTS[session.client_id];
-  if (!client) {
-    return c.json({ error: 'Client not found.' }, 404);
-  }
+  if (!client) return c.json({ error: 'Client not found.' }, 404);
 
   await c.env.DB.prepare(
-    `UPDATE sessions SET memory_status = 'processing', memory_error = NULL WHERE id = ? AND workspace_id = ?`
+    `UPDATE sessions SET memory_status = 'processing', lifecycle_status = 'evaluation_pending', memory_error = NULL WHERE id = ?`
   )
-    .bind(sessionId, workspaceId)
+    .bind(sessionId)
     .run();
 
   try {
     const transcriptRows = await c.env.DB.prepare(
       `SELECT speaker, content, turn_index FROM transcript_messages
-       WHERE session_id = ? AND workspace_id = ?
+       WHERE session_id = ?
        ORDER BY turn_index ASC`
     )
-      .bind(sessionId, workspaceId)
+      .bind(sessionId)
       .all<{ speaker: 'therapist' | 'client'; content: string; turn_index: number }>();
 
     const transcript = (transcriptRows.results ?? []).map((r) => ({
@@ -943,11 +1545,11 @@ app.post('/api/sessions/:sessionId/process-memory', async (c) => {
     const extracted = await extractSessionMemory(c.env, transcript, client, session.session_number);
     const now = new Date().toISOString();
 
-    await c.env.DB.prepare(`DELETE FROM session_summaries WHERE session_id = ? AND workspace_id = ?`)
-      .bind(sessionId, workspaceId)
+    await c.env.DB.prepare(`DELETE FROM session_summaries WHERE session_id = ?`)
+      .bind(sessionId)
       .run();
-    await c.env.DB.prepare(`DELETE FROM client_memories WHERE source_session_id = ? AND workspace_id = ?`)
-      .bind(sessionId, workspaceId)
+    await c.env.DB.prepare(`DELETE FROM client_memories WHERE source_session_id = ?`)
+      .bind(sessionId)
       .run();
 
     const summaryId = crypto.randomUUID();
@@ -958,7 +1560,7 @@ app.post('/api/sessions/:sessionId/process-memory', async (c) => {
       .bind(
         summaryId,
         sessionId,
-        workspaceId,
+        session.workspace_id,
         session.client_id,
         extracted.summaryText,
         JSON.stringify(extracted.topics),
@@ -976,7 +1578,7 @@ app.post('/api/sessions/:sessionId/process-memory', async (c) => {
       )
         .bind(
           crypto.randomUUID(),
-          workspaceId,
+          session.workspace_id,
           session.client_id,
           sessionId,
           session.session_number,
@@ -988,13 +1590,15 @@ app.post('/api/sessions/:sessionId/process-memory', async (c) => {
         .run();
     }
 
-    // Generate Gemini structured scorecard using client profile, therapist details, and transcript
-    if (c.env.GEMINI_API_KEY && transcript.length > 0) {
-      const therapistRow = await c.env.DB.prepare(`SELECT * FROM therapists WHERE id = ?`)
-        .bind(session.therapist_id || workspaceId)
-        .first<Record<string, unknown>>();
-      const therapist = therapistRow ? mapTherapistRow(therapistRow) : null;
+    const therapistId = session.therapist_id || session.workspace_id;
+    const therapistRow = await c.env.DB.prepare(`SELECT * FROM therapists WHERE id = ?`)
+      .bind(therapistId)
+      .first<Record<string, unknown>>();
+    const therapist = therapistRow ? mapUserRow(therapistRow) : null;
+    const modality: SessionModality = session.modality === 'text' ? 'text' : 'voice';
 
+    // 1. Legacy Gemini scorecard (when key configured & transcript non-empty)
+    if (c.env.GEMINI_API_KEY && transcript.length > 0) {
       const scorecard = await generateScorecardWithGemini(
         c.env.GEMINI_API_KEY,
         transcript,
@@ -1002,11 +1606,9 @@ app.post('/api/sessions/:sessionId/process-memory', async (c) => {
         therapist,
         session.session_number
       );
-
-      await c.env.DB.prepare(`DELETE FROM session_scorecards WHERE session_id = ? AND workspace_id = ?`)
-        .bind(sessionId, workspaceId)
+      await c.env.DB.prepare(`DELETE FROM session_scorecards WHERE session_id = ?`)
+        .bind(sessionId)
         .run();
-
       await c.env.DB.prepare(
         `INSERT INTO session_scorecards (id, session_id, workspace_id, client_id, overall_impression, dimensions_json, strengths_json, growth_areas_json, next_session_focus, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -1014,7 +1616,7 @@ app.post('/api/sessions/:sessionId/process-memory', async (c) => {
         .bind(
           crypto.randomUUID(),
           sessionId,
-          workspaceId,
+          session.workspace_id,
           session.client_id,
           scorecard.overallImpression,
           JSON.stringify(scorecard.dimensions),
@@ -1026,67 +1628,155 @@ app.post('/api/sessions/:sessionId/process-memory', async (c) => {
         .run();
     }
 
-    await c.env.DB.prepare(
-      `UPDATE sessions SET memory_status = 'completed', memory_error = NULL WHERE id = ? AND workspace_id = ?`
+    // 2. Comprehensive 12-competency evaluation + therapist performance snapshot
+    if (transcript.length > 0) {
+      const evalPayload = await generateStructuredEvaluation(
+        c.env.GEMINI_API_KEY,
+        transcript,
+        client,
+        therapist,
+        session.session_number,
+        modality
+      );
+      await saveEvaluationAndUpdatePerformance(c.env.DB, {
+        sessionId,
+        therapistId,
+        clientId: session.client_id,
+        modality,
+        evaluation: evalPayload,
+      });
+    }
+
+    // Check if therapist has an assigned supervisor -> mark supervisor_review_pending & notify
+    const assignRow = await c.env.DB.prepare(
+      `SELECT supervisor_id FROM supervisor_therapist_assignments
+       WHERE therapist_id = ? AND is_active = 1 LIMIT 1`
     )
-      .bind(sessionId, workspaceId)
+      .bind(therapistId)
+      .first<{ supervisor_id: string }>();
+
+    const nextLifecycle: SessionLifecycleStatus = assignRow
+      ? 'supervisor_review_pending'
+      : 'evaluated';
+    const nextReviewStatus = assignRow ? 'pending' : 'not_requested';
+
+    await c.env.DB.prepare(
+      `UPDATE sessions
+       SET memory_status = 'completed',
+           memory_error = NULL,
+           lifecycle_status = ?,
+           supervisor_review_status = ?
+       WHERE id = ?`
+    )
+      .bind(nextLifecycle, nextReviewStatus, sessionId)
       .run();
+
+    if (assignRow && therapist) {
+      await createNotification(
+        c.env.DB,
+        assignRow.supervisor_id,
+        'session_ready_for_review',
+        'Session ready for supervision review',
+        `${therapist.name} completed a ${modality} session with ${client.name} (Session ${String(
+          session.session_number
+        ).padStart(2, '0')}).`,
+        'supervisor-session',
+        sessionId
+      );
+    }
 
     return c.json({ status: 'completed', summaryId, memoryCount: extracted.memories.length });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown memory extraction error';
     await c.env.DB.prepare(
-      `UPDATE sessions SET memory_status = 'failed', memory_error = ? WHERE id = ? AND workspace_id = ?`
+      `UPDATE sessions SET memory_status = 'failed', memory_error = ? WHERE id = ?`
     )
-      .bind(message, sessionId, workspaceId)
+      .bind(message, sessionId)
       .run();
     return c.json({ status: 'failed', error: message }, 500);
   }
 });
 
 app.get('/api/sessions/:sessionId', async (c) => {
+  const user = c.get('user');
   const workspaceId = c.get('workspaceId');
   const sessionId = c.req.param('sessionId');
 
-  const sessionRow = await c.env.DB.prepare(
-    `SELECT * FROM sessions WHERE id = ? AND workspace_id = ?`
-  )
-    .bind(sessionId, workspaceId)
+  const sessionRow = await c.env.DB.prepare(`SELECT * FROM sessions WHERE id = ?`)
+    .bind(sessionId)
     .first<Record<string, unknown>>();
 
-  if (!sessionRow) {
-    return c.json({ error: 'Session not found.' }, 404);
+  if (!sessionRow) return c.json({ error: 'Session not found.' }, 404);
+
+  if (user) {
+    const allowed = await canAccessSessionRecord(c.env.DB, user, {
+      workspace_id: String(sessionRow.workspace_id),
+      therapist_id: sessionRow.therapist_id ? String(sessionRow.therapist_id) : null,
+    });
+    if (!allowed) return c.json({ error: 'You are not authorized to view this session.' }, 403);
+  } else if (String(sessionRow.workspace_id) !== workspaceId) {
+    return c.json({ error: 'Forbidden.' }, 403);
   }
 
   const transcriptRows = await c.env.DB.prepare(
-    `SELECT * FROM transcript_messages WHERE session_id = ? AND workspace_id = ? ORDER BY turn_index ASC`
+    `SELECT * FROM transcript_messages WHERE session_id = ? ORDER BY turn_index ASC`
   )
-    .bind(sessionId, workspaceId)
+    .bind(sessionId)
     .all<Record<string, unknown>>();
 
   const summaryRow = await c.env.DB.prepare(
-    `SELECT * FROM session_summaries WHERE session_id = ? AND workspace_id = ?`
+    `SELECT * FROM session_summaries WHERE session_id = ?`
   )
-    .bind(sessionId, workspaceId)
+    .bind(sessionId)
     .first<Record<string, unknown>>();
 
   const scorecardRow = await c.env.DB.prepare(
-    `SELECT * FROM session_scorecards WHERE session_id = ? AND workspace_id = ?`
+    `SELECT * FROM session_scorecards WHERE session_id = ?`
   )
-    .bind(sessionId, workspaceId)
+    .bind(sessionId)
     .first<Record<string, unknown>>();
 
-  const memoryRows = await c.env.DB.prepare(
-    `SELECT * FROM client_memories WHERE source_session_id = ? AND workspace_id = ? ORDER BY created_at ASC`
+  const evalRow = await c.env.DB.prepare(`SELECT * FROM ai_evaluations WHERE session_id = ?`)
+    .bind(sessionId)
+    .first<Record<string, unknown>>();
+
+  const reviewRow = await c.env.DB.prepare(
+    `SELECT sr.*, t.name as supervisor_name
+     FROM supervisor_reviews sr
+     LEFT JOIN therapists t ON t.id = sr.supervisor_id
+     WHERE sr.session_id = ?
+     ORDER BY sr.updated_at DESC
+     LIMIT 1`
   )
-    .bind(sessionId, workspaceId)
+    .bind(sessionId)
+    .first<Record<string, unknown>>();
+
+  const fbRows = await c.env.DB.prepare(
+    `SELECT fh.*, t.name as supervisor_name
+     FROM supervisor_feedback_history fh
+     LEFT JOIN therapists t ON t.id = fh.supervisor_id
+     WHERE fh.session_id = ?
+     ORDER BY fh.created_at DESC`
+  )
+    .bind(sessionId)
     .all<Record<string, unknown>>();
+
+  const memoryRows = await c.env.DB.prepare(
+    `SELECT * FROM client_memories WHERE source_session_id = ? ORDER BY created_at ASC`
+  )
+    .bind(sessionId)
+    .all<Record<string, unknown>>();
+
+  const canSeePrivateNotes = user?.role === 'supervisor' || user?.role === 'admin';
 
   const detail: SessionDetail = {
     ...mapSessionRow(sessionRow),
     transcript: (transcriptRows.results ?? []).map(mapTranscriptRow),
     summary: summaryRow ? mapSummaryRow(summaryRow) : null,
     scorecard: scorecardRow ? mapScorecardRow(scorecardRow) : null,
+    aiEvaluation: evalRow ? mapAiEvaluationRow(evalRow) : null,
+    supervisorReview: reviewRow ? mapSupervisorReviewRow(reviewRow, canSeePrivateNotes) : null,
+    feedbackHistory: (fbRows.results ?? []).map(mapFeedbackEntryRow),
     extractedMemories: (memoryRows.results ?? []).map(mapMemoryRow),
   };
 
@@ -1096,9 +1786,7 @@ app.get('/api/sessions/:sessionId', async (c) => {
 app.get('/api/inspector/:clientId', async (c) => {
   const workspaceId = c.get('workspaceId');
   const clientId = c.req.param('clientId');
-  if (!CLIENTS[clientId]) {
-    return c.json({ error: 'Client not found.' }, 404);
-  }
+  if (!CLIENTS[clientId]) return c.json({ error: 'Client not found.' }, 404);
 
   const sessionsRows = await c.env.DB.prepare(
     `SELECT * FROM sessions WHERE workspace_id = ? AND client_id = ? ORDER BY session_number DESC`
@@ -1141,13 +1829,24 @@ app.get('/api/inspector/:clientId', async (c) => {
 
 app.delete('/api/workspace', async (c) => {
   const workspaceId = c.get('workspaceId');
-  await c.env.DB.prepare(`DELETE FROM session_memory_loads WHERE workspace_id = ?`).bind(workspaceId).run();
-  await c.env.DB.prepare(`DELETE FROM session_scorecards WHERE workspace_id = ?`).bind(workspaceId).run();
-  await c.env.DB.prepare(`DELETE FROM client_memories WHERE workspace_id = ?`).bind(workspaceId).run();
-  await c.env.DB.prepare(`DELETE FROM session_summaries WHERE workspace_id = ?`).bind(workspaceId).run();
-  await c.env.DB.prepare(`DELETE FROM transcript_messages WHERE workspace_id = ?`).bind(workspaceId).run();
-  await c.env.DB.prepare(`DELETE FROM sessions WHERE workspace_id = ?`).bind(workspaceId).run();
-  await c.env.DB.prepare(`DELETE FROM workspaces WHERE id = ?`).bind(workspaceId).run();
+  await c.env.DB.prepare(`DELETE FROM session_memory_loads WHERE workspace_id = ?`)
+    .bind(workspaceId)
+    .run();
+  await c.env.DB.prepare(`DELETE FROM session_scorecards WHERE workspace_id = ?`)
+    .bind(workspaceId)
+    .run();
+  await c.env.DB.prepare(`DELETE FROM client_memories WHERE workspace_id = ?`)
+    .bind(workspaceId)
+    .run();
+  await c.env.DB.prepare(`DELETE FROM session_summaries WHERE workspace_id = ?`)
+    .bind(workspaceId)
+    .run();
+  await c.env.DB.prepare(`DELETE FROM transcript_messages WHERE workspace_id = ?`)
+    .bind(workspaceId)
+    .run();
+  await c.env.DB.prepare(`DELETE FROM sessions WHERE workspace_id = ?`)
+    .bind(workspaceId)
+    .run();
   return c.json({ ok: true });
 });
 
@@ -1161,18 +1860,6 @@ function safeJsonArray(val: unknown): string[] {
   }
 }
 
-function mapTherapistRow(row: Record<string, unknown>): TherapistProfile {
-  return {
-    id: String(row.id),
-    email: row.email ? String(row.email) : null,
-    name: String(row.name),
-    pictureUrl: row.picture_url ? String(row.picture_url) : null,
-    trainingLevel: row.training_level ? String(row.training_level) : null,
-    focusArea: row.focus_area ? String(row.focus_area) : null,
-    authProvider: row.auth_provider === 'google' ? 'google' : 'profile',
-  };
-}
-
 function mapSessionRow(row: Record<string, unknown>): SessionRecord {
   let latencyMetrics: LatencySummary | null = null;
   if (typeof row.latency_metrics_json === 'string') {
@@ -1182,13 +1869,24 @@ function mapSessionRow(row: Record<string, unknown>): SessionRecord {
       latencyMetrics = null;
     }
   }
+  const modality: SessionModality = row.modality === 'text' ? 'text' : 'voice';
 
   return {
     id: String(row.id),
+    therapistId: row.therapist_id ? String(row.therapist_id) : null,
     clientId: String(row.client_id),
     sessionNumber: Number(row.session_number),
-    mode: row.mode as SessionMode,
+    mode: (row.mode as SessionMode) || (modality === 'text' ? 'text' : 'deepgram'),
+    modality,
     status: row.status as SessionRecord['status'],
+    lifecycleStatus: String(row.lifecycle_status || row.status) as SessionLifecycleStatus,
+    terminatedReason: row.terminated_reason ? String(row.terminated_reason) : null,
+    maxDurationSeconds: Number(row.max_duration_seconds || VOICE_MAX_DURATION_SECONDS),
+    hardDeadlineAt: row.hard_deadline_at ? String(row.hard_deadline_at) : null,
+    supervisorReviewStatus: String(
+      row.supervisor_review_status || 'not_requested'
+    ) as SessionRecord['supervisorReviewStatus'],
+    objectives: safeJsonArray(row.objectives_json),
     memoryStatus: row.memory_status as SessionRecord['memoryStatus'],
     memoryError: row.memory_error ? String(row.memory_error) : null,
     startedAt: String(row.started_at),
@@ -1237,6 +1935,86 @@ function mapScorecardRow(row: Record<string, unknown>): SessionScorecard {
     strengths: safeJsonArray(row.strengths_json),
     growthAreas: safeJsonArray(row.growth_areas_json),
     nextSessionFocus: String(row.next_session_focus),
+    createdAt: String(row.created_at),
+  };
+}
+
+function mapAiEvaluationRow(row: Record<string, unknown>): AiEvaluation {
+  let competencyScores: CompetencyScoreDetail[] = [];
+  try {
+    competencyScores = JSON.parse(String(row.competency_scores_json || '[]'));
+  } catch {
+    competencyScores = [];
+  }
+  return {
+    id: String(row.id),
+    sessionId: String(row.session_id),
+    therapistId: String(row.therapist_id),
+    clientId: String(row.client_id),
+    modality: row.modality === 'text' ? 'text' : 'voice',
+    summaryText: String(row.summary_text),
+    themes: safeJsonArray(row.themes_json),
+    disclosures: safeJsonArray(row.disclosures_json),
+    positiveMoments: safeJsonArray(row.positive_moments_json),
+    missedOpportunities: safeJsonArray(row.missed_opportunities_json),
+    inappropriateResponses: safeJsonArray(row.inappropriate_responses_json),
+    communicationQuality: String(row.communication_quality || ''),
+    competencyScores: Array.isArray(competencyScores) ? competencyScores : [],
+    evidenceExcerpts: safeJsonArray(row.evidence_excerpts_json),
+    recommendations: safeJsonArray(row.recommendations_json),
+    nextObjectives: safeJsonArray(row.next_objectives_json),
+    uncertaintyNotes: String(row.uncertainty_notes || ''),
+    overallScore: Number(row.overall_score || 0),
+    rubricVersion: String(row.rubric_version || '1.0.0'),
+    createdAt: String(row.created_at),
+  };
+}
+
+function mapSupervisorReviewRow(
+  row: Record<string, unknown>,
+  includePrivateNotes: boolean
+): SupervisorReview {
+  let compFb = [];
+  let excerpts = [];
+  try {
+    compFb = JSON.parse(String(row.competency_feedback_json || '[]'));
+    excerpts = JSON.parse(String(row.highlighted_excerpts_json || '[]'));
+  } catch {
+    // ignore
+  }
+  return {
+    id: String(row.id),
+    sessionId: String(row.session_id),
+    therapistId: String(row.therapist_id),
+    supervisorId: String(row.supervisor_id),
+    supervisorName: row.supervisor_name ? String(row.supervisor_name) : undefined,
+    status: row.status === 'completed' ? 'completed' : 'in_progress',
+    privateNotes: includePrivateNotes && row.private_notes ? String(row.private_notes) : null,
+    overallFeedback: String(row.overall_feedback),
+    strengthsNotes: row.strengths_notes ? String(row.strengths_notes) : null,
+    improvementNotes: row.improvement_notes ? String(row.improvement_notes) : null,
+    recommendedScenario: row.recommended_scenario ? String(row.recommended_scenario) : null,
+    followUpAction: row.follow_up_action ? String(row.follow_up_action) : null,
+    competencyFeedback: Array.isArray(compFb) ? compFb : [],
+    highlightedExcerpts: Array.isArray(excerpts) ? excerpts : [],
+    acknowledgedAt: row.acknowledged_at ? String(row.acknowledged_at) : null,
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function mapFeedbackEntryRow(row: Record<string, unknown>): SupervisorFeedbackEntry {
+  return {
+    id: String(row.id),
+    reviewId: String(row.review_id),
+    sessionId: String(row.session_id),
+    therapistId: String(row.therapist_id),
+    supervisorId: String(row.supervisor_id),
+    supervisorName: row.supervisor_name ? String(row.supervisor_name) : undefined,
+    feedbackType: String(row.feedback_type) as SupervisorFeedbackEntry['feedbackType'],
+    content: String(row.content),
+    competencyKey: row.competency_key ? String(row.competency_key) : null,
+    excerptRef: row.excerpt_ref ? String(row.excerpt_ref) : null,
     createdAt: String(row.created_at),
   };
 }
