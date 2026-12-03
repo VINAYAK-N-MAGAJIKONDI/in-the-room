@@ -122,24 +122,50 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
 }`;
 
   try {
-    const result = await generateText({
-      model,
-      prompt,
-      temperature: 0.35,
-      maxOutputTokens: 4096,
-    });
-
-    const cleaned = result.text
-      .trim()
-      .replace(/^```json\s*/i, '')
-      .replace(/^```\s*/i, '')
-      .replace(/```$/i, '')
-      .trim();
-
-    const parsed = JSON.parse(cleaned) as {
+    let parsed: {
       interpretations?: PerceptionInterpretation[];
       learningFeedback?: string;
-    };
+    } | null = null;
+    let lastParseError = 'Empty model response.';
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await generateText({
+        model,
+        prompt:
+          attempt === 0
+            ? prompt
+            : `${prompt}\n\nIMPORTANT: Keep reasoning minimal and output ONLY a single valid JSON object starting with { and ending with }.`,
+        temperature: 0.3,
+        maxOutputTokens: 12000,
+      });
+
+      const raw = result.text.trim();
+      const firstBrace = raw.indexOf('{');
+      const lastBrace = raw.lastIndexOf('}');
+      if (firstBrace === -1 || lastBrace <= firstBrace) {
+        lastParseError = `No JSON object returned (finishReason=${result.finishReason}, length=${raw.length}).`;
+        continue;
+      }
+
+      const jsonSlice = raw.slice(firstBrace, lastBrace + 1);
+      try {
+        parsed = JSON.parse(jsonSlice) as {
+          interpretations?: PerceptionInterpretation[];
+          learningFeedback?: string;
+        };
+        break;
+      } catch (parseErr) {
+        lastParseError =
+          parseErr instanceof Error ? parseErr.message : 'Malformed JSON returned by model.';
+      }
+    }
+
+    if (!parsed) {
+      throw new GatewayConfigError(
+        `AI Gateway (${AI_GATEWAY_CHAT_MODEL}) returned incomplete JSON: ${lastParseError}`,
+        502
+      );
+    }
 
     const interpretations = Array.isArray(parsed.interpretations)
       ? parsed.interpretations.map((item) => ({
