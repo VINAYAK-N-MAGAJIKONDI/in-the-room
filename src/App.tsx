@@ -111,12 +111,12 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (therapist && (activeTab === 'sessions' || activeTab === 'overview')) {
+    if (therapist && view.name === 'desk' && (activeTab === 'sessions' || activeTab === 'overview')) {
       void fetchMySessions()
         .then((res) => setMySessions(res.sessions))
         .catch(() => {});
     }
-  }, [therapist, activeTab]);
+  }, [therapist, activeTab, view.name]);
 
   async function openClient(clientId: string) {
     const detail = await fetchClientDetail(clientId);
