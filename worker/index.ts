@@ -66,10 +66,12 @@ async function ensureClientsSeeded(db: D1Database): Promise<void> {
   for (const client of CLIENT_LIST) {
     await db
       .prepare(
-        `INSERT OR IGNORE INTO clients (
+        `INSERT INTO clients (
            id, name, age, location, occupation, presenting_concern, profile_json,
            communication_style, preferred_modality, difficulty_level, is_active, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           preferred_modality = excluded.preferred_modality`
       )
       .bind(
         client.id,
@@ -482,9 +484,7 @@ app.get('/api/clients', async (c) => {
       ...pub,
       difficultyLevel:
         (dbMeta?.difficulty_level as ClientSummaryCard['difficultyLevel']) || pub.difficultyLevel,
-      preferredModality:
-        (dbMeta?.preferred_modality as ClientSummaryCard['preferredModality']) ||
-        pub.preferredModality,
+      preferredModality: pub.preferredModality,
       sessionCount: stat?.sessionCount ?? 0,
       lastSessionDate: stat?.lastSessionDate ?? null,
     };
