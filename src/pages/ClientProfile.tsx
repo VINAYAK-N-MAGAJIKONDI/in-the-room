@@ -131,24 +131,35 @@ export function ClientProfile({
 
                   <p className="mt-3 text-base text-[#57423C]">{client.presentingConcern}</p>
 
-                  {/* Pre-recorded Voice Introduction */}
-                  <div className="mt-5 flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={toggleIntroAudio}
-                      className="inline-flex items-center gap-2 rounded-full border border-[#8B716A] bg-[#FDF8F5] px-4 py-2 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311]"
-                    >
-                      {introState === 'playing' ? (
-                        <Square className="h-3.5 w-3.5 text-[#B84A27]" />
-                      ) : (
-                        <Volume2 className="h-3.5 w-3.5 text-[#973311]" />
-                      )}
-                      {introState === 'playing'
-                        ? `Stop ${client.name}'s Intro`
-                        : `Hear ${client.name}'s Introduction`}
-                    </button>
-                    {introError && <span className="text-xs text-[#BA1A1A]">{introError}</span>}
-                  </div>
+                  {/* Pre-recorded Voice Introduction (voice clients) or Sample Text (text-only clients) */}
+                  {client.preferredModality === 'text' ? (
+                    <div className="mt-5 rounded border border-[#1D5C63]/30 bg-[#E2F0F1]/40 p-3.5 text-xs">
+                      <span className="font-mono-editorial text-[10px] font-bold uppercase tracking-wider text-[#1D5C63]">
+                        Text-Only Client · Sample Message
+                      </span>
+                      <p className="mt-1 italic text-[#171614]">
+                        &ldquo;{client.textStyle.sampleText}&rdquo;
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mt-5 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={toggleIntroAudio}
+                        className="inline-flex items-center gap-2 rounded-full border border-[#8B716A] bg-[#FDF8F5] px-4 py-2 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311]"
+                      >
+                        {introState === 'playing' ? (
+                          <Square className="h-3.5 w-3.5 text-[#B84A27]" />
+                        ) : (
+                          <Volume2 className="h-3.5 w-3.5 text-[#973311]" />
+                        )}
+                        {introState === 'playing'
+                          ? `Stop ${client.name}'s Intro`
+                          : `Hear ${client.name}'s Introduction`}
+                      </button>
+                      {introError && <span className="text-xs text-[#BA1A1A]">{introError}</span>}
+                    </div>
+                  )}
                 </div>
               </div>
 

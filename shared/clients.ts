@@ -285,11 +285,10 @@ CORE CHARACTER & VOICE:
       vapiProvider: 'deepgram',
       vapiVoiceId: 'flux-meena-en',
       geminiTtsVoice: 'Aoede',
-      introScript:
-        "Hi, I'm Tara. Honestly, even recording this is a little hard—I'm much more comfortable texting than talking out loud.",
+      introScript: '',
       webSpeechRate: 0.94,
       webSpeechPitch: 1.02,
-      voiceDescription: 'Soft, hesitant Indian English voice',
+      voiceDescription: 'Text-only client (no voice intro)',
     },
     initialGreetingSession1:
       'hi. thanks for agreeing to do this over chat, phone calls make me freeze up. not really sure how to start.',
@@ -344,11 +343,10 @@ CORE CHARACTER & VOICE:
       vapiProvider: 'deepgram',
       vapiVoiceId: 'flux-naveen-en',
       geminiTtsVoice: 'Charon',
-      introScript:
-        "Hello, I'm Rohan. I'm an architect in Pune, and I find writing things out helps me stay structured—though lately structure hasn't been enough.",
+      introScript: '',
       webSpeechRate: 0.96,
       webSpeechPitch: 0.94,
-      voiceDescription: 'Measured, articulate Indian English voice',
+      voiceDescription: 'Text-only client (no voice intro)',
     },
     initialGreetingSession1:
       "Good evening. I appreciate doing this over text—it's easier to stay clear-headed than on a call. My wife suggested I speak to someone about managing the transition after my father passed.",
