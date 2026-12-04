@@ -672,7 +672,7 @@ export function App() {
                     type="email"
                     value={adminEmail}
                     onChange={(e) => setAdminEmail(e.target.value)}
-                    placeholder="admin@cairnclinical.org"
+                    placeholder="admin@practice.org"
                     className="w-full rounded border border-[#DDD5CC] px-3 py-1.5"
                   />
                   <input

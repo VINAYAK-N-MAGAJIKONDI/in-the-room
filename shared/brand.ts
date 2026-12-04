@@ -3,14 +3,14 @@
  * Update these values to rebrand the platform without touching feature code.
  */
 export const BRAND = {
-  name: 'Cairn Clinical',
-  shortName: 'Cairn',
+  name: 'Supervised Practice',
+  shortName: 'Practice',
   tagline: 'Clinical voice and text simulation for reflective therapist training.',
   subtagline:
     'Built for university counselling programmes, supervision cohorts, and early-career clinicians.',
   formerName: 'In The Room',
   domain: 'cairn-clinical.welness.workers.dev',
-  supportEmail: 'supervision@cairnclinical.org',
+  supportEmail: 'supervision@practice.org',
   palette: {
     ink: '#171614',
     canvas: '#FAF7F4',

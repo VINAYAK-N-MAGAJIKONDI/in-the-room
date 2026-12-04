@@ -137,7 +137,7 @@ export function AppShell({
             className="flex h-7 w-7 items-center justify-center rounded-md bg-[#9A3B1B] font-serif-editorial text-sm font-bold text-white"
             aria-hidden="true"
           >
-            C
+            S
           </span>
           <div className="min-w-0">
             <p className="font-serif-editorial truncate text-base font-semibold text-[#171614]">
