@@ -1,5 +1,5 @@
 import type { InternalClientConfig } from '../shared/clients';
-import type { ScorecardDimension, TherapistProfile } from '../shared/types';
+import type { PerceptionInterpretation, ScorecardDimension, TherapistProfile } from '../shared/types';
 import type { ExtractedMemoryPayload } from './memory';
 
 const GEMINI_TEXT_MODELS = [
@@ -321,4 +321,84 @@ function writeAscii(view: DataView, offset: number, text: string) {
   for (let i = 0; i < text.length; i++) {
     view.setUint8(offset + i, text.charCodeAt(i));
   }
+}
+
+export async function generatePerceptionWithGemini(
+  apiKey: string,
+  messageText: string,
+  clients: InternalClientConfig[],
+  therapistPrediction?: string
+): Promise<{
+  interpretations: PerceptionInterpretation[];
+  learningFeedback: string;
+}> {
+  const personaDescriptions = clients
+    .map(
+      (c) =>
+        `- id: "${c.id}", name: "${c.name}", age: ${c.age}, occupation: "${c.occupation}", personality: [${c.personality.join('; ')}], communicationStyle: "${c.communicationStyle}", textStyle: "${c.textStyle.punctuationPattern} | ${c.textStyle.emotionalMarkers}"`
+    )
+    .join('\n');
+
+  const predictionBlock = therapistPrediction?.trim()
+    ? `\nThe trainee therapist predicted: "${therapistPrediction.trim()}". Provide brief, constructive learning feedback comparing their prediction to the simulated possibilities.`
+    : '\nProvide a concise learning takeaway about how phrasing, punctuation, and client history shape written perception.';
+
+  const prompt = `You are a clinical communication educator running the Message Perception Lab.
+Analyse how the following written therapist message could be perceived differently by these simulated client personas.
+Present interpretations strictly as simulated possibilities—never as objective clinical truths.
+
+MESSAGE TO ANALYSE:
+"${messageText}"
+
+SELECTED CLIENT PERSONAS:
+${personaDescriptions}
+${predictionBlock}
+
+Return a valid JSON object matching this exact schema:
+{
+  "interpretations": [
+    {
+      "clientId": "exact client id from list",
+      "clientName": "exact client name",
+      "perceivedTone": "2-4 word tone label",
+      "interpretation": "1-2 sentences written from how this client might internally read the message.",
+      "emotionalReaction": "1 sentence describing their likely emotional shift or urge.",
+      "whyPerceivedThisWay": "1-2 sentences tying this reaction to the persona's background and text sensitivity.",
+      "influencingTokens": ["specific words or punctuation marks from the message that triggered this reading"],
+      "alternativeWording": "A warmer or clearer alternative message tailored to this client.",
+      "learningNote": "1 concise sentence takeaway for the therapist."
+    }
+  ],
+  "learningFeedback": "2-3 sentences of overall educational reflection."
+}`;
+
+  const rawText = await callGeminiJson(apiKey, prompt, 0.3);
+  const parsed = JSON.parse(rawText) as {
+    interpretations?: PerceptionInterpretation[];
+    learningFeedback?: string;
+  };
+
+  const interpretations = Array.isArray(parsed.interpretations)
+    ? parsed.interpretations.map((item) => ({
+        clientId: String(item.clientId || ''),
+        clientName: String(item.clientName || ''),
+        perceivedTone: String(item.perceivedTone || 'Uncertain'),
+        interpretation: String(item.interpretation || ''),
+        emotionalReaction: String(item.emotionalReaction || ''),
+        whyPerceivedThisWay: String(item.whyPerceivedThisWay || ''),
+        influencingTokens: Array.isArray(item.influencingTokens)
+          ? item.influencingTokens.map(String)
+          : [],
+        alternativeWording: String(item.alternativeWording || ''),
+        learningNote: String(item.learningNote || ''),
+      }))
+    : [];
+
+  return {
+    interpretations,
+    learningFeedback:
+      typeof parsed.learningFeedback === 'string' && parsed.learningFeedback.trim()
+        ? parsed.learningFeedback.trim()
+        : 'Simulated interpretations highlight how punctuation and brevity can feel supportive to one client and abrupt to another.',
+  };
 }

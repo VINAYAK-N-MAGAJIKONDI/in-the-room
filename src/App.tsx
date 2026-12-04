@@ -498,7 +498,7 @@ export function App() {
                     </div>
                     <div className="mt-4 flex items-center justify-between border-t border-[#DDD5CC] pt-3">
                       <span className="font-mono-editorial text-[10px] uppercase text-[#5A4F48]">
-                        {cl.preferredModality === 'text' ? 'TEXT-FIRST' : 'VOICE & TEXT'} ·{' '}
+                        {cl.preferredModality === 'text' ? 'TEXT ONLY' : 'VOICE ONLY'} ·{' '}
                         {cl.sessionCount} DONE
                       </span>
                       <button

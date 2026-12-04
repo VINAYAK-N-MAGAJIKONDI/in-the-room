@@ -168,8 +168,12 @@ describe('Vercel AI Gateway & Session Limits', () => {
     expect(TEXT_MAX_DURATION_SECONDS).toBe(5400);
   });
 
-  it('includes text-first personas Tara and Rohan alongside Maya, Kabir, Liam, and Anonymous', () => {
+  it('enforces 4 voice-only personas and 2 text-only personas (Tara and Rohan)', () => {
     expect(Object.keys(CLIENTS)).toEqual(['anonymous', 'maya', 'kabir', 'liam', 'tara', 'rohan']);
+    expect(CLIENTS.anonymous.preferredModality).toBe('voice');
+    expect(CLIENTS.maya.preferredModality).toBe('voice');
+    expect(CLIENTS.kabir.preferredModality).toBe('voice');
+    expect(CLIENTS.liam.preferredModality).toBe('voice');
     expect(CLIENTS.tara.preferredModality).toBe('text');
     expect(CLIENTS.rohan.preferredModality).toBe('text');
   });

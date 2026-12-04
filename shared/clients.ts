@@ -29,7 +29,7 @@ export const CLIENTS: Record<string, InternalClientConfig> = {
       'Slowing down before offering solutions',
     ],
     communicationStyle: 'Understated, hesitant, avoids volunteering context until trust feels earned.',
-    preferredModality: 'both',
+    preferredModality: 'voice',
     difficultyLevel: 'intermediate',
     trainingObjectives: [
       'Practise tolerating ambiguity at intake without interrogating',
@@ -89,7 +89,7 @@ PRIVATE BACKSTORY (reveal ONLY gradually when earned through genuine listening�
       'Difficulty asking for support',
     ],
     communicationStyle: 'Polite, deflects with concern for others, softens her own distress.',
-    preferredModality: 'both',
+    preferredModality: 'voice',
     difficultyLevel: 'foundational',
     trainingObjectives: [
       'Catch gentle self-minimisation ("I shouldn’t complain")',
@@ -149,7 +149,7 @@ CORE CHARACTER & VOICE:
       'Belonging and self-acceptance',
     ],
     communicationStyle: 'Quick-witted, uses light humour to deflect pain until safety is built.',
-    preferredModality: 'both',
+    preferredModality: 'voice',
     difficultyLevel: 'intermediate',
     trainingObjectives: [
       'Recognise humour used as emotional insulation',
@@ -209,7 +209,7 @@ CORE CHARACTER & VOICE:
       'What "peace" actually means beyond escapism',
     ],
     communicationStyle: 'Articulate, analytical, sceptical of mindfulness clichés.',
-    preferredModality: 'both',
+    preferredModality: 'voice',
     difficultyLevel: 'intermediate',
     trainingObjectives: [
       'Avoid offering wellness/meditation fixes to a client already burned out on trying to "fix" himself',

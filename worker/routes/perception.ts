@@ -1,13 +1,11 @@
 import { Hono } from 'hono';
 import { CLIENTS, type InternalClientConfig } from '../../shared/clients';
-import {
-  AI_GATEWAY_CHAT_MODEL,
-  GatewayConfigError,
-  generatePerceptionInterpretations,
-} from '../aiGateway';
+import { generatePerceptionWithGemini } from '../gemini';
 import { ensurePerceptionExercisesSeeded } from '../perception';
 import type { Env } from '../types';
 import type { AuthVariables } from './admin';
+
+const PERCEPTION_MODEL_LABEL = 'gemini-flash';
 
 export const perceptionRoutes = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
@@ -32,7 +30,7 @@ perceptionRoutes.get('/exercises', async (c) => {
     .all<Record<string, unknown>>();
 
   return c.json({
-    modelId: AI_GATEWAY_CHAT_MODEL,
+    modelId: PERCEPTION_MODEL_LABEL,
     exercises: (exRows.results ?? []).map((r) => ({
       id: String(r.id),
       promptMessage: String(r.prompt_message),
@@ -80,9 +78,16 @@ perceptionRoutes.post('/analyse', async (c) => {
     return c.json({ error: 'Select at least one client persona.' }, 400);
   }
 
+  if (!c.env.GEMINI_API_KEY?.trim()) {
+    return c.json(
+      { error: 'GEMINI_API_KEY is not configured for the Message Perception Lab.' },
+      503
+    );
+  }
+
   try {
-    const result = await generatePerceptionInterpretations(
-      c.env.AI_GATEWAY_API_KEY,
+    const result = await generatePerceptionWithGemini(
+      c.env.GEMINI_API_KEY,
       messageText,
       selectedClients,
       body.predictedInterpretation
@@ -112,7 +117,7 @@ perceptionRoutes.post('/analyse', async (c) => {
     }
 
     return c.json({
-      modelId: AI_GATEWAY_CHAT_MODEL,
+      modelId: PERCEPTION_MODEL_LABEL,
       disclaimer:
         'Simulated possibilities for communication reflection — not objective psychological truth.',
       interpretations: result.interpretations,
@@ -120,9 +125,6 @@ perceptionRoutes.post('/analyse', async (c) => {
       attemptId,
     });
   } catch (err) {
-    if (err instanceof GatewayConfigError) {
-      return c.json({ error: err.message, modelId: AI_GATEWAY_CHAT_MODEL }, err.status as 502 | 503);
-    }
     const msg = err instanceof Error ? err.message : 'Failed to analyse message perception.';
     return c.json({ error: msg }, 500);
   }

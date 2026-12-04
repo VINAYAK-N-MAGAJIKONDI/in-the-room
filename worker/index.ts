@@ -696,8 +696,22 @@ app.post('/api/sessions', async (c) => {
     return c.json({ error: 'Please sign in before starting a practice session.' }, 401);
   }
 
+  const client = CLIENTS[clientId];
   const mode: SessionMode = body.mode === 'text' ? 'text' : 'deepgram';
   const modality: SessionModality = mode === 'text' ? 'text' : 'voice';
+
+  if (client.preferredModality === 'voice' && modality !== 'voice') {
+    return c.json(
+      { error: `${client.name} is a voice-only client. Start a voice session instead.` },
+      400
+    );
+  }
+  if (client.preferredModality === 'text' && modality !== 'text') {
+    return c.json(
+      { error: `${client.name} is a text-only client. Start a text session instead.` },
+      400
+    );
+  }
 
   if (modality === 'text' && !c.env.AI_GATEWAY_API_KEY?.trim()) {
     return c.json(
@@ -726,7 +740,6 @@ app.post('/api/sessions', async (c) => {
   const maxDurationSeconds =
     modality === 'voice' ? VOICE_MAX_DURATION_SECONDS : TEXT_MAX_DURATION_SECONDS;
   const hardDeadlineAt = new Date(startedAtMs + maxDurationSeconds * 1000).toISOString();
-  const client = CLIENTS[clientId];
 
   await c.env.DB.prepare(
     `INSERT INTO sessions (

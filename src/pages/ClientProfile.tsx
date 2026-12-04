@@ -271,57 +271,61 @@ export function ClientProfile({
 
               {therapist ? (
                 <div className="mt-5 space-y-3">
-                  <div className="rounded border border-[#DDD5CC] bg-white p-3.5 text-xs">
-                    <div className="flex items-center justify-between font-bold text-[#171614]">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Mic className="h-3.5 w-3.5 text-[#9A3B1B]" />
-                        Voice Session
-                      </span>
-                      <span className="font-mono-editorial text-[10px] text-[#5A4F48]">
-                        60 MIN MAX
-                      </span>
+                  {client.preferredModality !== 'text' && (
+                    <div className="rounded border border-[#DDD5CC] bg-white p-3.5 text-xs">
+                      <div className="flex items-center justify-between font-bold text-[#171614]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Mic className="h-3.5 w-3.5 text-[#9A3B1B]" />
+                          Voice Session Only
+                        </span>
+                        <span className="font-mono-editorial text-[10px] text-[#5A4F48]">
+                          60 MIN MAX
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#5A4F48]">
+                        Practise spoken pacing, silence, and emotional attunement in real time.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={starting || !config?.deepgramConfigured}
+                        onClick={() => onStartSession('deepgram')}
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#9A3B1B] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#7E2E13] disabled:opacity-60"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                        {starting
+                          ? 'Preparing...'
+                          : `Begin Voice Session ${String(nextSessionNumber).padStart(2, '0')}`}
+                      </button>
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#5A4F48]">
-                      Practise spoken pacing, silence, and emotional attunement in real time.
-                    </p>
-                    <button
-                      type="button"
-                      disabled={starting || !config?.deepgramConfigured}
-                      onClick={() => onStartSession('deepgram')}
-                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#9A3B1B] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#7E2E13] disabled:opacity-60"
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                      {starting
-                        ? 'Preparing...'
-                        : `Begin Voice Session ${String(nextSessionNumber).padStart(2, '0')}`}
-                    </button>
-                  </div>
+                  )}
 
-                  <div className="rounded border border-[#DDD5CC] bg-white p-3.5 text-xs">
-                    <div className="flex items-center justify-between font-bold text-[#171614]">
-                      <span className="inline-flex items-center gap-1.5">
-                        <MessageSquareText className="h-3.5 w-3.5 text-[#1D5C63]" />
-                        Text Session
-                      </span>
-                      <span className="font-mono-editorial text-[10px] text-[#1D5C63]">
-                        CHAT
-                      </span>
+                  {client.preferredModality !== 'voice' && (
+                    <div className="rounded border border-[#DDD5CC] bg-white p-3.5 text-xs">
+                      <div className="flex items-center justify-between font-bold text-[#171614]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <MessageSquareText className="h-3.5 w-3.5 text-[#1D5C63]" />
+                          Text Session Only
+                        </span>
+                        <span className="font-mono-editorial text-[10px] text-[#1D5C63]">
+                          CHAT
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#5A4F48]">
+                        Practise written warmth, tone sensitivity, and pacing with shared memory.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={starting || !config?.aiGatewayConfigured}
+                        onClick={() => onStartSession('text')}
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#1D5C63] bg-[#E2F0F1]/50 px-4 py-2.5 text-xs font-bold text-[#1D5C63] transition-colors hover:bg-[#1D5C63] hover:text-white disabled:opacity-60"
+                      >
+                        <MessageSquareText className="h-3.5 w-3.5" />
+                        {starting
+                          ? 'Preparing...'
+                          : `Begin Text Session ${String(nextSessionNumber).padStart(2, '0')}`}
+                      </button>
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#5A4F48]">
-                      Practise written warmth, tone sensitivity, and pacing with shared memory.
-                    </p>
-                    <button
-                      type="button"
-                      disabled={starting || !config?.aiGatewayConfigured}
-                      onClick={() => onStartSession('text')}
-                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#1D5C63] bg-[#E2F0F1]/50 px-4 py-2.5 text-xs font-bold text-[#1D5C63] transition-colors hover:bg-[#1D5C63] hover:text-white disabled:opacity-60"
-                    >
-                      <MessageSquareText className="h-3.5 w-3.5" />
-                      {starting
-                        ? 'Preparing...'
-                        : `Begin Text Session ${String(nextSessionNumber).padStart(2, '0')}`}
-                    </button>
-                  </div>
+                  )}
                 </div>
               ) : (
                 <button

@@ -10,7 +10,6 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { BRAND } from '../../shared/brand';
 import type { ClientSummaryCard, PublicAppConfig, TherapistProfile } from '../../shared/types';
 import { OnboardingModal } from '../components/OnboardingModal';
 import { ParallaxFrame, RevealBlock } from '../components/ParallaxFrame';
@@ -343,7 +342,7 @@ export function PracticeDesk({
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[#B84A27]" aria-hidden="true" />
             <span className="font-serif-editorial text-lg tracking-tight text-[#E6E2DE] sm:text-xl">
-              {BRAND.name}
+              Supervised Practice
             </span>
           </div>
 
@@ -419,7 +418,7 @@ export function PracticeDesk({
             {/* Left: Expressive Headline & Restrained CTA */}
             <div className="lg:col-span-7">
               <p className="font-mono-editorial mb-2.5 text-xs uppercase tracking-widest text-[#FFB59F] drop-shadow-[0_1px_6px_rgba(20,19,17,0.85)]">
-                {BRAND.name} · Voice, Text &amp; Supervision
+                Voice &amp; Text Practice · Clinical Supervision
               </p>
               <h1 className="font-serif-editorial text-4xl leading-[1.08] tracking-tight text-[#FDF8F5] drop-shadow-[0_2px_12px_rgba(20,19,17,0.85)] xl:text-5xl">
                 Every conversation begins in the room.
@@ -519,7 +518,75 @@ export function PracticeDesk({
       </section>
 
       <main className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-        {/* Meet the Clients (Play Intro directly on card!) */}
+        {/* The Problem We Solve: Breaking the Early-Career Chicken-and-Egg Cycle */}
+        <section
+          aria-labelledby="problem-heading"
+          className="mb-16 rounded-md border border-[#DEC0B8] bg-white p-6 sm:p-10"
+        >
+          <div className="max-w-3xl">
+            <p className="font-mono-editorial text-xs uppercase tracking-widest text-[#973311]">
+              Why This Exists · Solving the Chicken-and-Egg Problem
+            </p>
+            <h2
+              id="problem-heading"
+              className="mt-1.5 font-serif-editorial text-2xl text-[#1C1B19] sm:text-3xl"
+            >
+              Early-career therapists cannot get clients without experience—and cannot build
+              experience without clients.
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#57423C]">
+              New therapists face an unfair catch-22: clients and clinics look for seasoned
+              practitioners, leaving newly trained therapists with nowhere safe to build fluency.
+              This platform bridges that gap in three stages—from simulated practice to real
+              clients under active supervision.
+            </p>
+          </div>
+
+          <div className="mt-7 grid gap-5 md:grid-cols-3">
+            <div className="rounded border border-[#DEC0B8] bg-[#FDF8F5] p-5">
+              <span className="font-mono-editorial text-xs font-bold text-[#973311]">
+                01 · PRACTISE WITH AI CLIENTS
+              </span>
+              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
+                Voice &amp; text sessions with memory
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Work with 4 voice-only clients and 2 text-only clients who remember your prior
+                conversations, test your pacing, and reflect realistic hesitation or resistance.
+              </p>
+            </div>
+
+            <div className="rounded border border-[#DEC0B8] bg-[#FDF8F5] p-5">
+              <span className="font-mono-editorial text-xs font-bold text-[#973311]">
+                02 · SUPERVISED FEEDBACK
+              </span>
+              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#1C1B19]">
+                Senior supervisors review your work
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#57423C]">
+                Every session builds your 12-competency performance profile. Senior clinical
+                supervisors review your transcripts, highlight missed moments, and guide your
+                growth.
+              </p>
+            </div>
+
+            <div className="rounded border border-[#973311]/40 bg-[#141311] p-5 text-[#E6E2DE]">
+              <span className="font-mono-editorial text-xs font-bold text-[#FFB59F]">
+                03 · REAL CLIENTS UNDER SUPERVISION
+              </span>
+              <h3 className="mt-1.5 font-serif-editorial text-lg text-[#FDF8F5]">
+                Transition to supervised real care
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#DEC0B8]">
+                Once you demonstrate readiness through supervised AI client practice, you are
+                matched with real clients under ongoing clinical supervision—breaking the
+                chicken-and-egg barrier safely.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Meet the Clients (4 Voice-Only + 2 Text-Only) */}
         <section id="clients" aria-labelledby="clients-heading" className="mb-16">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -573,27 +640,44 @@ export function PracticeDesk({
                               {client.age} · {client.location.toUpperCase()}
                             </span>
                           </div>
-                          <p className="mt-1 text-xs font-bold text-[#973311]">
-                            {client.occupation}
-                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="mt-1 text-xs font-bold text-[#973311]">
+                              {client.occupation}
+                            </p>
+                            <span
+                              className={`rounded-full px-2 py-0.5 font-mono-editorial text-[10px] font-bold uppercase ${
+                                client.preferredModality === 'text'
+                                  ? 'bg-[#E2F0F1] text-[#1D5C63]'
+                                  : 'bg-[#F9E5DD] text-[#9A3B1B]'
+                              }`}
+                            >
+                              {client.preferredModality === 'text' ? 'TEXT ONLY' : 'VOICE ONLY'}
+                            </span>
+                          </div>
                           <p className="mt-3 text-sm leading-relaxed text-[#57423C]">
                             {client.presentingConcern}
                           </p>
                         </div>
 
                         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#DEC0B8] pt-3.5">
-                          <button
-                            type="button"
-                            onClick={() => void toggleCardIntro(client.id)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[#DEC0B8] bg-[#FDF8F5] px-3 py-1.5 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311]"
-                          >
-                            {isPlaying ? (
-                              <Square className="h-3 w-3 text-[#B84A27]" />
-                            ) : (
-                              <Volume2 className="h-3 w-3 text-[#973311]" />
-                            )}
-                            {isPlaying ? 'Stop Intro' : 'Play Intro'}
-                          </button>
+                          {client.preferredModality === 'text' ? (
+                            <span className="font-mono-editorial text-[11px] text-[#1D5C63]">
+                              TEXT-BASED CLIENT
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void toggleCardIntro(client.id)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[#DEC0B8] bg-[#FDF8F5] px-3 py-1.5 text-xs font-bold text-[#1C1B19] transition-colors hover:border-[#973311] hover:text-[#973311]"
+                            >
+                              {isPlaying ? (
+                                <Square className="h-3 w-3 text-[#B84A27]" />
+                              ) : (
+                                <Volume2 className="h-3 w-3 text-[#973311]" />
+                              )}
+                              {isPlaying ? 'Stop Intro' : 'Play Intro'}
+                            </button>
+                          )}
 
                           <button
                             type="button"
